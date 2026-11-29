@@ -41,7 +41,7 @@ else
         {
             <li class="@Classes(outing)">
                 @* The app's stars and the user's one under the other, lined up (user, 2026-11-10). *@
-                <button type="button" @onclick="() => ShowAsync(outing)"><span class="name">@outing.Name</span> <span class="facts">@Facts(outing)</span></button>
+                <button type="button" @onclick="() => ShowAsync(outing)"><span class="name">@outing.Name</span> <span class="facts">@Facts(outing)</span>@if (_filter == OutingFilter.Usual && _usual?.GetValueOrDefault(outing.Id) is { Times: > 0 } usual) { <span class="times" title="Run much the same way @usual.Times times">×@usual.Times</span> }</button>
                 <div class="stars"><AppStars Value="outing.Stars" NotScored="@(outing.Scored ? null : "Not scored yet: run wend outings score")" /><MyStars Value="outing.UserStars" OnRate="stars => RateAsync(outing, stars)" /></div>
                 <StarsApart User="outing.UserStars" App="outing.Stars" />
                 @* The Outing chosen opens in its own row, where it was chosen (user, 2026-11-10: "the
@@ -65,6 +65,11 @@ else
                             @if (!_deleting)
                             {
                             <button type="button" class="make-route" disabled="@_making" title="Make it a route: shown on the map to nudge, export and save under Saved Routes" @onclick="() => MakeRouteAsync(shown)">To route</button>
+                            @* A run back where it began wended in one click (T195): made a route, then Wend It!. *@
+                            @if (BackWhereItBegan(shown))
+                            {
+                                <button type="button" class="wend-outing" disabled="@_making" title="Make it a route and Wend It!: variations of it with fewer roads" @onclick="() => WendAsync(shown)">Wend It!</button>
+                            }
                             @* Its own track, to overlay in OpenStreetMap's editor, even where it can't be made a route. *@
                             <button type="button" class="download-gpx" title="Download its own track as a GPX file: to overlay in OpenStreetMap's editor, say" @onclick="() => DownloadAsync(shown)">GPX</button>
                             <button type="button" class="rename-outing" title="Rename it" @onclick="() => StartRenaming(shown)">Rename</button>
@@ -131,6 +136,9 @@ else
     /// <summary>The Outing shown, to be made a route (T084): shows it, or says why it can't.</summary>
     /// <summary>The Outing made a route, with the user's stars for it as they are now (T135); why not, if it can't be.</summary>
     [Parameter] public Func<OutingView, int?, Task<string?>>? OnMakeRoute { get; set; }
+
+    /// <summary>Made a route and wended (T195): null, or why it couldn't be made a route.</summary>
+    [Parameter] public Func<OutingView, int?, Task<string?>>? OnWendIt { get; set; }
 
     private bool _making;
     private string? _routeProblem;
@@ -202,6 +210,23 @@ else
         await ShowAsync(listed[Math.Min(at, listed.Count - 1)]);
     }
 
+    private static bool BackWhereItBegan(OutingView outing) =>
+        (outing.RouteTrack.Count > 0 ? outing.RouteTrack : outing.Track) is { Count: > 1 } track && track[0].MetresTo(track[^1]) <= PlannedLoop.ClosedWithinM;
+
+    private async Task WendAsync(OutingView outing)
+    {
+        if (OnWendIt is null) return;
+        (_making, _routeProblem) = (true, null);
+        try
+        {
+            _routeProblem = await OnWendIt(outing, _outings?.FirstOrDefault(o => o.Id == outing.Id)?.UserStars);
+        }
+        finally
+        {
+            _making = false;
+        }
+    }
+
     private async Task MakeRouteAsync(OutingView outing)
     {
         if (OnMakeRoute is null) return;
@@ -220,10 +245,10 @@ else
 
     private IReadOnlyList<OutingSummary>? _outings;
 
-    private enum OutingFilter { All, Five, FourOrFive, NotRated }
+    private enum OutingFilter { All, Usual, Five, FourOrFive, NotRated }
 
     private static readonly (OutingFilter Filter, string Label)[] Filters =
-        [(OutingFilter.All, "All"), (OutingFilter.Five, "★5"), (OutingFilter.FourOrFive, "★4–5"), (OutingFilter.NotRated, "Not rated")];
+        [(OutingFilter.All, "All"), (OutingFilter.Usual, "Usual"), (OutingFilter.Five, "★5"), (OutingFilter.FourOrFive, "★4–5"), (OutingFilter.NotRated, "Not rated")];
 
     private OutingFilter _filter = OutingFilter.All;
     private string _search = "";
@@ -231,6 +256,7 @@ else
     private bool Matches(OutingSummary outing) =>
         _filter switch
         {
+            OutingFilter.Usual => _usual?.ContainsKey(outing.Id) == true,
             OutingFilter.Five => outing.UserStars == 5,
             OutingFilter.FourOrFive => outing.UserStars >= 4,
             OutingFilter.NotRated => outing.UserStars is null,
@@ -238,7 +264,15 @@ else
         }
         && (_search.Trim().Length == 0 || outing.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    private IEnumerable<OutingSummary> Visible => _outings?.Where(Matches) ?? [];
+    // Usual runs (T195) most run first, as found; the rest latest first.
+    private IEnumerable<OutingSummary> Visible =>
+        _outings?.Where(Matches) is not { } listed ? []
+        : _filter == OutingFilter.Usual && _usual is { } usual ? listed.OrderBy(o => usual[o.Id].Rank)
+        : listed;
+
+    // Your usual runs (T195, #199): found when first asked for, by Outing, with how often and in what order.
+    private Dictionary<int, (int Times, int Rank)>? _usual;
+
 
     // "1,332 Outings", or narrowed by a filter or the name box, "412 of 1,332" (T113).
     private string Count
@@ -253,10 +287,23 @@ else
         }
     }
 
-    private Task FilterAsync(OutingFilter filter)
+    private async Task FilterAsync(OutingFilter filter)
     {
+        if (filter == OutingFilter.Usual && _usual is null)
+        {
+            try
+            {
+                _usual = (await Outings.UsualAsync()).Select((u, i) => (u, i)).ToDictionary(x => x.u.Id, x => (x.u.Times, x.i));
+            }
+            catch (Exception e)
+            {
+                Log.OutingsFailed(Logger, e);
+                _problem = "Couldn't find your usual runs. The app's log says why.";
+                return;
+            }
+        }
         _filter = filter;
-        return CloseIfFilteredOutAsync();
+        await CloseIfFilteredOutAsync();
     }
 
     private Task SearchAsync(ChangeEventArgs e)

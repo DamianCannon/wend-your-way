@@ -690,6 +690,17 @@ internal sealed class PlannerSession(
         return refused;
     }
 
+    /// <summary>
+    /// A run back where it began, wended in one click from Outings (T195, #199): made a route, then Wend It!. Null, or why it
+    /// couldn't be made a route; with no better way, the card says so, as Wend It! does.
+    /// </summary>
+    internal async Task<string?> WendOutingAsync(OutingView outing, int? userStars = null)
+    {
+        var refused = await MakeRouteAsync(outing, userStars);
+        if (refused is null) await WendItAsync();
+        return refused;
+    }
+
     // The route made from an Outing the user rated, and their stars for it (T135).
     private (PlannedLoop Loop, int Stars)? _ratedAs;
 
