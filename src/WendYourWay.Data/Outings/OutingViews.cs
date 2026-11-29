@@ -73,6 +73,28 @@ public interface IOutingViews
     /// </summary>
     /// <exception cref="ArgumentException">A blank name.</exception>
     Task RenameAsync(int id, string name, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Your usual runs (T195, #199): a run back where it began, run much the same way at least <see cref="UsualRun.AtLeast"/>
+    /// times, each listed once, its latest, with how often; most run first. None from a store that can't tell.
+    /// </summary>
+    Task<IReadOnlyList<UsualRun>> UsualAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<UsualRun>>([]);
+}
+
+/// <summary>A usual run (T195): the latest of a route run much the same way, and how many times it has been run.</summary>
+public sealed record UsualRun(int Id, int Times)
+{
+    /// <summary>How many times a route is run to be usual.</summary>
+    public const int AtLeast = 3;
+
+    /// <summary>Much the same way: starts this near each other (T192's spike, #196).</summary>
+    public const double StartsWithinM = 300;
+
+    /// <summary>Lengths within this share of each other.</summary>
+    public const double LengthWithin = 0.1;
+
+    /// <summary>No point of either line further than this from the other (their Hausdorff distance, simplified to 20 m).</summary>
+    public const double LinesWithinM = 300;
 }
 
 /// <summary>Reads Outings from app.outings, with their coverage and gaps, in WGS84 for the map.</summary>
@@ -119,6 +141,55 @@ public sealed class PostgisOutingViews(NpgsqlDataSource dataSource) : IOutingVie
         command.Parameters.Add(new NpgsqlParameter("stars", NpgsqlTypes.NpgsqlDbType.Smallint) { Value = (object?)(short?)stars ?? DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("id", id));
         await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<UsualRun>> UsualAsync(CancellationToken cancellationToken = default)
+    {
+        // Runs (walks and hikes too) back where they began, and each pair run much the same way. Their starts and extents
+        // worked out once, and compared as numbers before their lines: on the user's 984 such runs, 0.6 s, not 9.7 s. Lines
+        // within 300 m of each other have extents within 300 m on every side, so that test only saves time.
+        await using var query = dataSource.CreateCommand("""
+            with r as materialized (
+                select id, length_m, started_at, ST_X(ST_StartPoint(geom)) as sx, ST_Y(ST_StartPoint(geom)) as sy,
+                       ST_XMin(geom) as x0, ST_YMin(geom) as y0, ST_XMax(geom) as x1, ST_YMax(geom) as y1, ST_Simplify(geom, 20) as shape
+                  from app.outings
+                 where activity = 'run' and ST_Distance(ST_StartPoint(geom), ST_EndPoint(geom)) <= @closed)
+            select a.id, null::int as other, a.started_at from r a
+            union all
+            select a.id, b.id, null from r a
+              join r b on b.id <> a.id
+                      and abs(a.sx - b.sx) <= @starts and abs(a.sy - b.sy) <= @starts
+                      and (a.sx - b.sx) ^ 2 + (a.sy - b.sy) ^ 2 <= @starts ^ 2
+                      and abs(a.length_m - b.length_m) <= @lengths * greatest(a.length_m, b.length_m)
+                      and abs(a.x0 - b.x0) <= @lines and abs(a.y0 - b.y0) <= @lines and abs(a.x1 - b.x1) <= @lines and abs(a.y1 - b.y1) <= @lines
+                      and ST_HausdorffDistance(a.shape, b.shape) <= @lines
+            """);
+        query.Parameters.Add(new NpgsqlParameter("closed", Planning.PlannedLoop.ClosedWithinM));
+        query.Parameters.Add(new NpgsqlParameter("starts", UsualRun.StartsWithinM));
+        query.Parameters.Add(new NpgsqlParameter("lengths", UsualRun.LengthWithin));
+        query.Parameters.Add(new NpgsqlParameter("lines", UsualRun.LinesWithinM));
+        var when = new Dictionary<int, DateTimeOffset?>();
+        var alike = new Dictionary<int, HashSet<int>>();
+        await using (var reader = await query.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                var id = reader.GetInt32(0);
+                if (reader.IsDBNull(1)) when[id] = reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2);
+                else (alike.TryGetValue(id, out var others) ? others : alike[id] = []).Add(reader.GetInt32(1));
+            }
+        }
+        // Latest first, each run not yet in a route stands for its own, and takes the runs like it not yet in one: so each
+        // route is listed once, by its latest, and a run is counted once.
+        var taken = new HashSet<int>();
+        var usual = new List<(UsualRun Run, DateTimeOffset? When)>();
+        foreach (var (id, at) in when.OrderByDescending(w => w.Value ?? DateTimeOffset.MinValue).ThenByDescending(w => w.Key))
+        {
+            if (!taken.Add(id)) continue;
+            var times = 1 + (alike.TryGetValue(id, out var others) ? others.Count(taken.Add) : 0);
+            if (times >= UsualRun.AtLeast) usual.Add((new UsualRun(id, times), at));
+        }
+        return [.. usual.OrderByDescending(u => u.Run.Times).ThenByDescending(u => u.When ?? DateTimeOffset.MinValue).Select(u => u.Run)];
     }
 
     public async Task RenameAsync(int id, string name, CancellationToken cancellationToken = default)

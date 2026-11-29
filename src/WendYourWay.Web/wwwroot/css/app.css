@@ -440,6 +440,8 @@ button:disabled, button[aria-disabled="true"]:not(.preparing) { opacity: 0.5; cu
 .outings li.on > button:hover { background: rgb(255 255 255 / 0.08); }
 .outings .name { display: block; font-weight: 600; }
 .outings .facts { display: block; font-size: 0.85rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+/* How often a usual run is run (T195), under its facts. */
+.outings .times { display: inline-block; margin-top: 3px; padding: 1px 7px; border-radius: 999px; background: var(--forest); color: var(--white); font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .outings li.on .facts { color: rgb(255 255 255 / 0.8); }
 .app-stars { display: flex; align-items: center; font-size: 0.85rem; color: var(--forest); }
 /* The app's stars and the user's lined up, star over star (user, 2026-11-10): one label width,

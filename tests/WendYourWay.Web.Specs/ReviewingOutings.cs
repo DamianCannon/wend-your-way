@@ -43,6 +43,12 @@ public class ReviewingOutings
     private static readonly OutingView CanalRunView = new(9, "Canal Run",
         Track: [ParliamentHill, KenwoodHouse], Covered: [new CoveredSegment([ParliamentHill, KenwoodHouse], GroundKind.TrafficFree)], Gaps: []);
 
+    // Back where it began (T195): one Wend It! is offered on.
+    private static readonly OutingSummary LoopRun = new(10, "Loop Run", new DateTimeOffset(2026, 10, 15, 8, 0, 0, TimeSpan.Zero), 6_200, 0.95, 0);
+
+    private static readonly OutingView LoopRunView = new(10, "Loop Run",
+        Track: [ParliamentHill, KenwoodHouse, ParliamentHill], Covered: [new CoveredSegment([ParliamentHill, KenwoodHouse], GroundKind.OffRoad)], Gaps: []);
+
     private PlannerScreen _screen = null!;
     private BunitContext _context = null!;
     private BunitJSModuleInterop _map = null!;
@@ -432,6 +438,25 @@ public class ReviewingOutings
     private static void Filter(IRenderedComponent<Planner> screen, string label) =>
         screen.FindAll(".outing-filters button").Single(b => b.TextContent.Trim() == label).Click();
 
+    //  T195 (#199; user: "Your usual run, wended"; chose a "Usual" filter in Outings): each usual run once, its latest, most
+    //  run first, how often beside it; found only when asked for.
+    [Test]
+    public void Usual_lists_your_usual_runs_most_run_first_with_how_often()
+    {
+        var screen = ListedForFiltering();
+        _outings.Usual = [new UsualRun(CanalRun.Id, 12), new UsualRun(HeathRun.Id, 3)];
+        Assert.That(_outings.UsualAsked, Is.Zero);
+        Filter(screen, "Usual");
+        screen.WaitForAssertion(() => Assert.That(
+            string.Join(",", screen.FindAll(".outings > li").Select(li => $"{li.QuerySelector(".name")!.TextContent} {li.QuerySelector(".times")?.TextContent}")),
+            Is.EqualTo("Canal Run ×12,Heath Run ×3")));
+    }
+
+    [Test]
+    public void The_filters_offer_Usual_after_All() =>
+        Assert.That(ListedForFiltering().FindAll(".outing-filters button").Select(b => b.TextContent.Trim()),
+            Is.EqualTo(new[] { "All", "Usual", "★5", "★4–5", "Not rated" }));
+
     [Test]
     public void All_are_listed_to_begin_with()
     {
@@ -695,7 +720,7 @@ public class ReviewingOutings
 
         public Task<OutingView?> ViewAsync(int id, CancellationToken cancellationToken = default) =>
             ViewFailure is not null ? Task.FromException<OutingView?>(ViewFailure)
-            : Task.FromResult(id == HeathRunView.Id ? HeathRunView : id == LakeRunView.Id ? LakeRunView : id == CanalRunView.Id ? CanalRunView : null);
+            : Task.FromResult(id == HeathRunView.Id ? HeathRunView : id == LakeRunView.Id ? LakeRunView : id == CanalRunView.Id ? CanalRunView : id == LoopRunView.Id ? LoopRunView : null);
 
         public List<int> Deleted { get; } = [];
 
@@ -720,6 +745,17 @@ public class ReviewingOutings
         {
             Rated.Add((id, stars));
             return Task.CompletedTask;
+        }
+
+        /// <summary>The usual runs (T195), as the store finds them.</summary>
+        public IReadOnlyList<UsualRun> Usual { get; set; } = [];
+
+        public int UsualAsked { get; private set; }
+
+        public Task<IReadOnlyList<UsualRun>> UsualAsync(CancellationToken cancellationToken = default)
+        {
+            UsualAsked++;
+            return Task.FromResult(Usual);
         }
     }
 
@@ -789,6 +825,29 @@ public class ReviewingOutings
         Assert.That((_planner.Imported.Single().Route, _planner.Imported.Single().Activity, _map.Invocations["clearOuting"].Count > 0),
             Is.EqualTo((HeathRunView.RouteTrack, WendYourWay.Core.Loops.Activity.GravelRide, true)));
         Assert.That(screen.Find(".pager .summary").TextContent.Trim(), Is.EqualTo("1 of 1 · 9.4 km"));
+    }
+
+    //  T195: a run back where it began is wended in one click, beside To route: made a route, then Wend It!.
+    [Test]
+    public void A_run_back_where_it_began_is_wended_in_one_click()
+    {
+        _outings.List = [LoopRun];
+        _planner.Leaning.WendIt = _ => [Planned with { Wended = new Wended(800, 0.7) }];
+        var screen = OpenOutings();
+        screen.WaitForElement(".outings li button").Click();
+        screen.WaitForElement(".outing .wend-outing").Click();
+        screen.WaitForAssertion(() => Assert.That(screen.Find(".pager .wended").TextContent.Trim(), Is.EqualTo("Wended: 0.8 km less road, 70% of your route kept")));
+        Assert.That(_planner.Leaning.Wended.Single(), Is.EqualTo(AsARoute));
+    }
+
+    [Test]
+    public void A_run_not_back_where_it_began_has_no_Wend_It()
+    {
+        _outings.List = [HeathRun];
+        var screen = OpenOutings();
+        screen.WaitForElement(".outings li button").Click();
+        screen.WaitForElement(".outing .make-route");
+        Assert.That(screen.FindAll(".outing .wend-outing"), Is.Empty);
     }
 
     [Test]
