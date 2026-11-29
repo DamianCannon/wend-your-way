@@ -234,6 +234,17 @@ public class ReadingTheMapKey
         Assert.That(_view.FindAll(".map-key h3"), Is.Empty);
     }
 
+    //  T202 (#206; user: "the open/close arrow on the key needs to be like the one on the route panel ... and maybe move it to
+    //  the top right-hand corner"): the Loop card's chevron, after the title, down to close and up to open.
+    [TestCase(false, "Key|Hide the key|M6.5 9.5L12 15l5.5-5.5")]
+    [TestCase(true, "Key|Show the key|M6.5 14.5L12 9l5.5 5.5")]
+    public void Its_arrow_is_the_Loop_card_s_after_its_title(bool collapsed, string head)
+    {
+        OnScreen(collapsed, "loop");
+        var button = _view.Find(".map-key .head .title + button.toggle");
+        Assert.That($"{_view.Find(".map-key .head .title").TextContent}|{button.GetAttribute("aria-label")}|{button.QuerySelector("svg path")!.GetAttribute("d")}", Is.EqualTo(head));
+    }
+
     [Test]
     public void Collapsing_the_key_hides_its_entries()
     {
