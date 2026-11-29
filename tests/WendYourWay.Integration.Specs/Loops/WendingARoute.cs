@@ -21,6 +21,8 @@ public class WendingARoute
     private NpgsqlDataSource _dataSource = null!;
     private IOfferedLoops _imported = null!;
     private IOfferedLoops _wended = null!;
+    private IOfferedLoops _withAGap = null!;
+    private IOfferedLoops? _wendedWithAGap;
 
     [OneTimeSetUp]
     public async Task Arrange()
@@ -34,10 +36,43 @@ public class WendingARoute
         var tarmac = (await planner.PlanAsync(PembrokeLodge, distanceKm: 8, new Leans(0, -1)))[0];
         _imported = await planner.ImportAsync(tarmac.Line);
         _wended = (await _imported.WendItAsync(_imported[0]))!;
+        // Its start pushed 150 m west, easing back over its first twentieth: a stretch off the map at the start, a gap.
+        var n = tarmac.Line.Count / 20;
+        _withAGap = await planner.ImportAsync([new LatLon(tarmac.Line[0].Latitude, tarmac.Line[0].Longitude - 0.0022),
+            .. tarmac.Line.Select((p, i) => i < n ? new LatLon(p.Latitude, p.Longitude - (0.0022 * (n - i) / n)) : p),
+            new LatLon(tarmac.Line[0].Latitude, tarmac.Line[0].Longitude - 0.0022)]);
+        _wendedWithAGap = await _withAGap.WendItAsync(_withAGap[0]);
     }
 
     [OneTimeTearDown]
     public void Dispose() => _dataSource.Dispose();
+
+    //  T201 (user: "an original part of the route that was not on the map was left showing when I wended the route while I'd
+    //  expect it to be cleared and to show again only if I undo"): a variation is on the map all the way; the route's gaps
+    //  stay with the route.
+    [Test]
+    public void A_variation_has_none_of_the_route_s_gaps() =>
+        Assert.That((_withAGap[0].Gaps.Count > 0, _wendedWithAGap?.Count > 0, _wendedWithAGap?.All(v => v.Gaps.Count == 0)), Is.EqualTo((true, true, true)));
+
+    //  Found (user: "then remove a stop ... so that I can nudge the route - as soon as I remove a stop the dots come back"): a
+    //  nudged variation is still the planner's own, on the map all the way, not along the route's GPX.
+    [Test]
+    public async Task Nudged_a_variation_still_has_none()
+    {
+        var variation = _wendedWithAGap!.First(v => v.Anchors.Count > 0);
+        var nudged = await _wendedWithAGap!.NudgeAsync(variation, new RemoveStopNudge(0), Leans.Centre);
+        Assert.That((nudged is not null, nudged?.Loop.Gaps.Count), Is.EqualTo((true, 0)));
+    }
+
+    //  And nudged again, still none.
+    [Test]
+    public async Task Nudged_twice_still_none()
+    {
+        var variation = _wendedWithAGap!.First(v => v.Anchors.Count > 1);
+        var once = (await _wendedWithAGap!.NudgeAsync(variation, new RemoveStopNudge(0), Leans.Centre))!.Loop;
+        var twice = await _wendedWithAGap!.NudgeAsync(once, new RemoveStopNudge(0), Leans.Centre);
+        Assert.That((twice is not null, twice?.Loop.Gaps.Count), Is.EqualTo((true, 0)));
+    }
 
     [Test]
     public void It_offers_variations_with_less_road() =>

@@ -358,6 +358,10 @@ public sealed class LoopPlanner(INetworkSlices slices, MapGeometry geometry, Sco
 
         // Each Loop handed out, found or nudged, and the Segments its Nudges have avoided (T076).
         private readonly ConcurrentDictionary<PlannedLoop, (Loop Loop, IReadOnlyList<int> Avoided)> _behind = new(ReferenceEqualityComparer.Instance);
+
+        // Wend It!'s variations, and every nudge of one (T201, #205): the planner's own routes, on the map all the way, never
+        // drawn along an imported route's GPX nor with its gaps.
+        private readonly ConcurrentDictionary<PlannedLoop, byte> _ownWay = new(ReferenceEqualityComparer.Instance);
         private readonly HashSet<Leans> _searched = request is null ? [] : [request.Leans];
         private FoundLoops? _found = found;
 
@@ -495,9 +499,11 @@ public sealed class LoopPlanner(INetworkSlices slices, MapGeometry geometry, Sco
                     throw new ArgumentOutOfRangeException(nameof(nudge), nudge, "A Via, an Avoid, an Include or a removal.");
             }
             if (nudged is null) return null;
-            var traced = await TracedAsync(nudged, cancellationToken);
+            var ownWay = _ownWay.ContainsKey(planned);
+            var traced = ownWay ? await planner.ForTheMapAsync(slice, nudged, cancellationToken) : await TracedAsync(nudged, cancellationToken);
             traced = traced with { Avoids = avoided.Count == 0 ? [] : await planner.Geometry.ToLatLonAsync([.. avoided.Select(MiddleOf)], cancellationToken) };
             _behind[traced] = (nudged, avoided);
+            if (ownWay) _ownWay.TryAdd(traced, 0);
             // An imported route asked for no length: no window to be outside.
             if (request is null) return new NudgedLoop(traced, 0);
             var km = LengthOf(nudged.Traversals) / 1000;
@@ -515,6 +521,7 @@ public sealed class LoopPlanner(INetworkSlices slices, MapGeometry geometry, Sco
             {
                 var traced = await planner.ForTheMapAsync(slice, variation.Loop, cancellationToken) with { Wended = new Wended(variation.RoadSavedM, variation.KeptShare) };
                 _behind.TryAdd(traced, (variation.Loop, []));
+                _ownWay.TryAdd(traced, 0);
                 wended.Add(traced);
             }
             return new Offered(this, wended, alone: true);
