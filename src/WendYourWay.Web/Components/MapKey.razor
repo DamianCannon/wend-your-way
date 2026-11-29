@@ -3,7 +3,14 @@
 @if (_sections.Count > 0)
 {
     <aside class="map-key" aria-label="Map key">
-        <button type="button" class="toggle" aria-expanded="@(Collapsed ? "false" : "true")" @onclick="() => OnCollapsedChanged.InvokeAsync(!Collapsed)">Key</button>
+        @* Its arrow the Loop card's, in its top right-hand corner (T202, #206): down to close it, up to open it. *@
+        <div class="head">
+            <span class="title">Key</span>
+            <button type="button" class="toggle" aria-expanded="@(Collapsed ? "false" : "true")" aria-label="@(Collapsed ? "Show the key" : "Hide the key")"
+                    title="@(Collapsed ? "Show the key" : "Hide the key")" @onclick="() => OnCollapsedChanged.InvokeAsync(!Collapsed)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="@(Collapsed ? "M6.5 14.5L12 9l5.5 5.5" : "M6.5 9.5L12 15l5.5-5.5")" /></svg>
+            </button>
+        </div>
         @if (!Collapsed)
         {
             @foreach (var section in _sections)
