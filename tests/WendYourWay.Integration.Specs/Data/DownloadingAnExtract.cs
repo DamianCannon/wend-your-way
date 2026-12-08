@@ -53,6 +53,29 @@ public class DownloadingAnExtract
         }
     }
 
+    //  Found on 8 December 2026 (T203, #207; the Docker check failed: "307 (Temporary Redirect)"): Geofabrik
+    //  sends an https extract on to its day's file over plain http, which .NET won't follow. A sending-on the
+    //  client didn't follow is followed here, over the extract's own scheme: on this http stand-in, the
+    //  day's file named over https, and the client following none itself.
+    [Test]
+    public async Task Where_its_sent_on_under_another_scheme_the_days_file_comes_over_the_extracts_own()
+    {
+        var extract = new byte[10_000];
+        Random.Shared.NextBytes(extract);
+        using var server = new ExtractServer("rescheme", extract, DateTimeOffset.UnixEpoch) { Folders = true, SentOverOtherScheme = true };
+        var folder = Directory.CreateTempSubdirectory("cutthrough-rescheme-").FullName;
+        try
+        {
+            using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+            var kept = await new ExtractSource(http, server.ExtractUrl).DownloadAsync(folder);
+            Assert.That(await File.ReadAllBytesAsync(kept), Is.EqualTo(extract));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     //  Found on 22 November 2026 (#155): the day's MD5 not found, so CI's build failed. The folder's
     //  `-latest` MD5, which Geofabrik now keeps too, checks it instead.
     [Test]

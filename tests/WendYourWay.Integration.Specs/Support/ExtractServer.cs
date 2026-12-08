@@ -77,6 +77,12 @@ internal sealed class ExtractServer : IDisposable
     /// <summary>Set, the day's file the extract is sent on to never answers, as Geofabrik's didn't on 23 November 2026 (T184).</summary>
     public bool DaysFileHangs { get; init; }
 
+    /// <summary>
+    /// Set, the extract is sent on to the day's file at a full address under the other scheme (https for this
+    /// http stand-in), as Geofabrik's has been, over http, since 7 December 2026 (T203, #207).
+    /// </summary>
+    public bool SentOverOtherScheme { get; init; }
+
 
     /// <summary>OS's Downloads API (T171), at `/os/`: what `wend update --os` takes.</summary>
     public string OsApi => $"http://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}/os/";
@@ -162,7 +168,7 @@ internal sealed class ExtractServer : IDisposable
 #pragma warning restore CA5351
 
             var head = $"HTTP/1.1 {status} {status switch { 200 => "OK", 307 => "Temporary Redirect", 503 => "Service Unavailable", _ => "Not Found" }}\r\n"
-                + (status == 307 ? $"Location: {Sent}\r\n" : "")
+                + (status == 307 ? $"Location: {(SentOverOtherScheme ? $"https://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}" : "")}{Sent}\r\n" : "")
                 + $"Content-Length: {promised ?? body.Length}\r\nConnection: close\r\n\r\n";
             try
             {

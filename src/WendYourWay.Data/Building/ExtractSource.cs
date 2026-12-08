@@ -77,6 +77,19 @@ public sealed class ExtractSource
             try
             {
                 response = await _http.GetAsync(_extract, HttpCompletionOption.ResponseHeadersRead, waiting.Token);
+                // Sent on but not followed (T203, #207): Geofabrik names the day's file over plain http since
+                // 7 December 2026, and .NET won't go from https down to http. Followed here, on the same
+                // host, over the extract's own scheme.
+                if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
+                {
+                    var onTo = new UriBuilder(new Uri(_extract, location));
+                    if (string.Equals(onTo.Host, _extract.Host, StringComparison.OrdinalIgnoreCase))
+                    {
+                        (onTo.Scheme, onTo.Port) = (_extract.Scheme, _extract.Port);
+                        response.Dispose();
+                        response = await _http.GetAsync(onTo.Uri, HttpCompletionOption.ResponseHeadersRead, waiting.Token);
+                    }
+                }
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
