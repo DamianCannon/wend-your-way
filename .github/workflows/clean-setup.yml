@@ -1,0 +1,99 @@
+# The README's Windows way, followed from scratch on a fresh Windows machine (T144, #148, STORY-046; user:
+# "how other people can use my github repository to set this up for themselves"). setup.ps1 run for real,
+# then each step as the README says it, in a new PowerShell as a newcomer's would be, with no map key and no
+# Home. Started by hand only (Actions → Clean setup → Run workflow): each run downloads PostgreSQL, PostGIS,
+# osm2pgsql, the byways and a region from their free hosts, so it isn't run often.
+name: Clean setup
+
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make the machine clean
+        # GitHub's Windows machines come with PostgreSQL; a newcomer's doesn't. Taken off, so setup.ps1
+        # installs it as it would for them. (.NET may already be there; setup.ps1 then says so and goes on.)
+        run: |
+          Get-Service postgresql* -ErrorAction SilentlyContinue | Stop-Service -Force
+          if (Test-Path 'C:\Program Files\PostgreSQL') {
+            Get-ChildItem 'C:\Program Files\PostgreSQL' -Directory | ForEach-Object {
+              $uninstall = Join-Path $_.FullName 'uninstall-postgresql.exe'
+              if (Test-Path $uninstall) { Start-Process $uninstall -ArgumentList '--mode', 'unattended' -Wait }
+              Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+            }
+          }
+          Get-Service postgresql* -ErrorAction SilentlyContinue | ForEach-Object { sc.exe delete $_.Name }
+          'PGBIN', 'PGDATA', 'PGROOT', 'PGUSER', 'PGPASSWORD' | ForEach-Object { [Environment]::SetEnvironmentVariable($_, $null, 'Machine') }
+          "PostgreSQL left: $(Test-Path 'C:\Program Files\PostgreSQL\17')"
+          "dotnet SDKs already here:"; dotnet --list-sdks
+
+      - name: setup.ps1, as the README says (PostgreSQL's password given, as a newcomer types it)
+        run: |
+          $password = ConvertTo-SecureString ([guid]::NewGuid().ToString('N')) -AsPlainText -Force
+          Set-Content "$env:RUNNER_TEMP\pg.txt" (ConvertFrom-SecureString $password)
+          powershell -ExecutionPolicy Bypass -Command "& .\scripts\setup.ps1 -PostgresPassword (ConvertTo-SecureString (Get-Content '$env:RUNNER_TEMP\pg.txt'))"
+          if ($LASTEXITCODE -ne 0) { throw "setup.ps1 failed: $LASTEXITCODE" }
+
+      - name: setup.ps1 again (the README says it's safe to run again)
+        run: |
+          powershell -ExecutionPolicy Bypass -Command "& .\scripts\setup.ps1 -PostgresPassword (ConvertTo-SecureString (Get-Content '$env:RUNNER_TEMP\pg.txt'))"
+          if ($LASTEXITCODE -ne 0) { throw "setup.ps1 failed the second time: $LASTEXITCODE" }
+
+      - name: In a new PowerShell, the practice map
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          dotnet run -c Release --project src/WendYourWay.Cli -- practice
+          if ($LASTEXITCODE -ne 0) { throw "wend practice failed" }
+
+      - name: The byways, then a region's map
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          dotnet run -c Release --project src/WendYourWay.Cli -- byways get
+          if ($LASTEXITCODE -ne 0) { throw "wend byways get failed" }
+          $regions = dotnet run -c Release --project src/WendYourWay.Cli -- network regions
+          if (-not ($regions -match 'rutland')) { throw "wend network regions doesn't list rutland" }
+          dotnet run -c Release --project src/WendYourWay.Cli -- network build --region rutland
+          if ($LASTEXITCODE -ne 0) { throw "wend network build failed" }
+
+      - name: Its Network is there
+        run: |
+          $segments = & 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -w -h localhost -U cutthrough -d cutthrough -tAc 'select count(*) from network.segments'
+          "Segments: $segments"
+          if ([int]$segments -le 1000) { throw "Too few Segments" }
+
+      - name: Your own runs (a GPX file)
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          dotnet run -c Release --project src/WendYourWay.Cli -- outings import-gpx tests/WendYourWay.Integration.Specs/Fixtures/pavement-and-park.gpx
+          if ($LASTEXITCODE -ne 0) { throw "wend outings import-gpx failed" }
+
+      - name: The launcher and its shortcuts
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          dotnet build -c Release src/WendYourWay.Launcher
+          if ($LASTEXITCODE -ne 0) { throw "The launcher didn't build" }
+          $install = Start-Process src\WendYourWay.Launcher\bin\Release\net10.0-windows\WendYourWay.Launcher.exe -ArgumentList '--install' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "The launcher's --install failed: $($install.ExitCode)" }
+          $made = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter 'Wend Your Way*.lnk'
+          $made | ForEach-Object { "Shortcut: $($_.FullName)" }
+          if (-not $made) { throw "No Wend Your Way shortcut in the Start menu" }
+
+      - name: The planner answers, with no map key and no Home set
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          Start-Process dotnet -ArgumentList 'run', '-c', 'Release', '--project', 'src/WendYourWay.Web' -RedirectStandardOutput "$env:RUNNER_TEMP\web.log" -RedirectStandardError "$env:RUNNER_TEMP\web.err"
+          $page = curl.exe --fail --silent --retry 60 --retry-delay 3 --retry-all-errors http://127.0.0.1:5018/
+          if (-not ($page -match '<title>Wend Your Way</title>')) { throw "The planner didn't answer" }
+
+      - name: What happened, if it failed
+        if: failure()
+        run: |
+          Get-Content "$env:RUNNER_TEMP\web.log", "$env:RUNNER_TEMP\web.err" -ErrorAction SilentlyContinue
