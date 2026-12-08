@@ -25,6 +25,10 @@ Great Britain about an hour.
   ASCII grid) for climbing and the Hills slider, and **OS Open Names** (free, CSV) for searching places and
   postcodes. Without them, Loops still plan; they just don't know about hills or names.
 
+**Getting the code:** with [Git](https://git-scm.com/downloads) (on Windows, `winget install Git.Git`),
+`git clone https://github.com/DamianCannon/wend-your-way.git` then `cd wend-your-way`; or **Code → Download ZIP**
+on GitHub, unzipped. Every command below is run from that folder.
+
 Then one of two ways in. Either way, **try it first on the practice map**: a small map of Richmond Park
 and around that comes with the app and is ready in seconds, so you can plan Loops (and take the first-Loop
 tour) before building your own region. It has a database of its own: nothing done there touches your own
@@ -55,8 +59,12 @@ folder, e.g. `docker compose run --rm -v ./opname:/opname wend places import /op
 ### On Windows, without Docker
 
 ```powershell
-# once, from an administrator PowerShell: .NET 10 SDK, PostgreSQL 17 + PostGIS, osm2pgsql
+# once, from an administrator PowerShell: .NET 10 SDK, PostgreSQL 17 + PostGIS, osm2pgsql.
+# It asks for PostgreSQL's own (postgres) password: if PostgreSQL isn't installed yet, choose one and keep it;
+# if it is, give the one it has. Safe to run again. Wend Your Way's own database password is made up for you and kept in PostgreSQL's password file.
 powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+
+# then close that window and open an ordinary (not administrator) PowerShell in the same folder, so it finds dotnet
 
 # once: the byways for Trail Rides, then your region's map (wend network regions lists them)
 dotnet run -c Release --project src/WendYourWay.Cli -- byways get
