@@ -97,3 +97,7 @@ jobs:
         if: failure()
         run: |
           Get-Content "$env:RUNNER_TEMP\web.log", "$env:RUNNER_TEMP\web.err" -ErrorAction SilentlyContinue
+          "== PostgreSQL's service"; Get-Service postgresql* | Format-Table -AutoSize | Out-String
+          "== PostgreSQL's log"
+          Get-ChildItem 'C:\Program Files\PostgreSQL\17\data\log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 2 | Get-Content -Tail 80
+          "== pg_hba.conf"; Get-Content 'C:\Program Files\PostgreSQL\17\data\pg_hba.conf' -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^\s*(#|$)' }
