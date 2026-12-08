@@ -1,7 +1,8 @@
 # The README's Windows way, followed from scratch on a fresh Windows machine (T144, #148, STORY-046; user:
 # "how other people can use my github repository to set this up for themselves"). setup.ps1 run for real,
 # then each step as the README says it, in a new PowerShell as a newcomer's would be, with no map key and no
-# Home. Started by hand only (Actions → Clean setup → Run workflow): each run downloads PostgreSQL, PostGIS,
+# Home, and none of the PG settings GitHub sets for its own PostgreSQL (a newcomer's PC hasn't them).
+# Started by hand only (Actions → Clean setup → Run workflow): each run downloads PostgreSQL, PostGIS,
 # osm2pgsql, the byways and a region from their free hosts, so it isn't run often.
 name: Clean setup
 
@@ -50,12 +51,14 @@ jobs:
       - name: In a new PowerShell, the practice map
         run: |
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          Remove-Item Env:PGPASSWORD, Env:PGUSER, Env:PGBIN, Env:PGDATA, Env:PGROOT -ErrorAction SilentlyContinue
           dotnet run -c Release --project src/WendYourWay.Cli -- practice
           if ($LASTEXITCODE -ne 0) { throw "wend practice failed" }
 
       - name: The byways, then a region's map
         run: |
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          Remove-Item Env:PGPASSWORD, Env:PGUSER, Env:PGBIN, Env:PGDATA, Env:PGROOT -ErrorAction SilentlyContinue
           dotnet run -c Release --project src/WendYourWay.Cli -- byways get
           if ($LASTEXITCODE -ne 0) { throw "wend byways get failed" }
           $regions = dotnet run -c Release --project src/WendYourWay.Cli -- network regions
@@ -65,6 +68,7 @@ jobs:
 
       - name: Its Network is there
         run: |
+          Remove-Item Env:PGPASSWORD, Env:PGUSER -ErrorAction SilentlyContinue
           $segments = & 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -w -h localhost -U cutthrough -d cutthrough -tAc 'select count(*) from network.segments'
           "Segments: $segments"
           if ([int]$segments -le 1000) { throw "Too few Segments" }
@@ -72,12 +76,14 @@ jobs:
       - name: Your own runs (a GPX file)
         run: |
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          Remove-Item Env:PGPASSWORD, Env:PGUSER, Env:PGBIN, Env:PGDATA, Env:PGROOT -ErrorAction SilentlyContinue
           dotnet run -c Release --project src/WendYourWay.Cli -- outings import-gpx tests/WendYourWay.Integration.Specs/Fixtures/pavement-and-park.gpx
           if ($LASTEXITCODE -ne 0) { throw "wend outings import-gpx failed" }
 
       - name: The launcher and its shortcuts
         run: |
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          Remove-Item Env:PGPASSWORD, Env:PGUSER, Env:PGBIN, Env:PGDATA, Env:PGROOT -ErrorAction SilentlyContinue
           dotnet build -c Release src/WendYourWay.Launcher
           if ($LASTEXITCODE -ne 0) { throw "The launcher didn't build" }
           $install = Start-Process src\WendYourWay.Launcher\bin\Release\net10.0-windows\WendYourWay.Launcher.exe -ArgumentList '--install' -Wait -PassThru
@@ -89,6 +95,7 @@ jobs:
       - name: The planner answers, with no map key and no Home set
         run: |
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          Remove-Item Env:PGPASSWORD, Env:PGUSER, Env:PGBIN, Env:PGDATA, Env:PGROOT -ErrorAction SilentlyContinue
           Start-Process dotnet -ArgumentList 'run', '-c', 'Release', '--project', 'src/WendYourWay.Web' -RedirectStandardOutput "$env:RUNNER_TEMP\web.log" -RedirectStandardError "$env:RUNNER_TEMP\web.err"
           $page = curl.exe --fail --silent --retry 60 --retry-delay 3 --retry-all-errors http://127.0.0.1:5018/
           if (-not ($page -match '<title>Wend Your Way</title>')) { throw "The planner didn't answer" }
