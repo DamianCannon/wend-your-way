@@ -32,6 +32,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell's progress bar slows its own web requests many times over.
+$ProgressPreference = 'SilentlyContinue'
 $RepoRoot   = Split-Path -Parent $PSScriptRoot
 $PgVersion  = '17'
 $PgRoot     = "C:\Program Files\PostgreSQL\$PgVersion"
@@ -76,8 +78,19 @@ function Invoke-Native([scriptblock] $command) {
     finally { $ErrorActionPreference = $previous }
 }
 
+# Downloads with Windows' own curl (in Windows 10 and 11), which carries on where a dropped line left off:
+# Invoke-WebRequest gave up part-way through PostGIS's 84 MB from OSGeo, after crawling for a quarter of an
+# hour (T144, the Clean setup check, 8 December 2026), and starts again from nothing.
 function Invoke-Download([string] $url, [string] $path) {
-    Invoke-WebRequest -Uri $url -OutFile $path -UseBasicParsing -UserAgent 'Wend Your Way-setup'
+    Remove-Item $path -Force -ErrorAction SilentlyContinue
+    for ($try = 1; $try -le 5; $try++) {
+        $result = Invoke-Native { curl.exe --fail --location --silent --show-error --user-agent 'Wend Your Way-setup' `
+            --retry 5 --retry-delay 5 --speed-limit 1000 --speed-time 60 `
+            --continue-at - --output $path $url }
+        if ($result.ExitCode -eq 0) { return }
+        Write-Host "   download stopped ($($result.Output)); carrying on where it left off ($try of 5)"
+    }
+    throw "Couldn't download $url. Check the connection and run setup.ps1 again."
 }
 
 $superPassword = ConvertTo-PlainText $PostgresPassword
