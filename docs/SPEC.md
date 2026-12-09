@@ -5,6 +5,26 @@ how it's built is in [ARCHITECTURE.md](ARCHITECTURE.md). Each requirement is
 written to be testable. **[FC]** marks the first cut; **[V1]** marks the rest of
 version 1; **[Later]** marks what comes after it.
 
+**Where the app now differs (checked 9 December 2026, T204).** The backlog review of 8 November 2026
+dropped several stories; others were built differently. Where a requirement below says otherwise,
+this holds:
+
+| Requirement | As it is |
+|---|---|
+| R1.1, R1.1a, R10.4 | Two Leans, **Hills** and **Off-road**; no Greenery or Novelty Lean, no Heading, no start time. Run, Gravel Ride and Trail Ride are all offered. |
+| R1.8 | Not built: there's no Pace, so no times along a Loop. |
+| R2.3 | Not built: Hazard and Exposure are designed, not derived. Main Roads, Crossings and paths beside big or fast roads carry the cost instead. |
+| R2.11, R10.3 | Dropped with the Heading (STORY-033). |
+| R3.2 | Dropped with Opening Hours (STORY-011). |
+| R3.3, §4 (R4.1–R4.3) | Dropped with Novelty and Familiarity (STORY-013, 006, 008). |
+| R5.1–R5.4 | Built, as **Saved Routes** (a Loop or a Point-to-point). |
+| R6.3, R6.4 | Dropped with categories and triage (STORY-006, 008): every Outing counts. |
+| R8.4 | Dropped (STORY-001): no `wend setup check`. Setup is followed from scratch by the Docker and Clean setup checks instead. |
+| R8.5 | Dropped (STORY-027): the byways come from `wend byways get`, read by the build. |
+| R9.1, R9.3 | Built (Gravel Rides; Nudges). |
+| R9.2 | **Blocked** built ("Never use this"); Grim and Gem not built. |
+| R9.4, R9.5 | Dropped (STORY-026, 028). The stars are calibrated from the user's own ratings instead (R6.8). |
+
 ## 1. Requests and Loops
 
 - **R1.1 [FC]** A Request takes a start point, an Activity, a Distance in km,
@@ -405,9 +425,46 @@ foci, instead of a circle through the start), and how Heading applies.
   very similar to let's drop that").
 
 
+## 13. Since 15 November 2026 [Built, PLAN T145–T203]
+
+- **R13.1 [Built, T157]** **Explain?** on the Loop card says on the map why the route goes the way it
+  does: its Crossings and their kind, its Obstacles, its longer stretches of road and how much is
+  beside or on a Main Road, and its longest green stretch, in the Breakdown's own figures. It follows
+  the route as it's nudged or paged, until pressed again.
+- **R13.2 [Built, T158–T164]** The first time the app opens, a **first-Loop tour** offers to have the
+  user plan a Loop a step at a time; each step moves on when it's done, and any can be skipped. A
+  **practice map** (Richmond Park and around, shipped with the app) can be switched to and back from
+  Help, and is offered by itself while there's no map of the user's own; nothing done on it touches
+  the user's map or Outings.
+- **R13.3 [Built, T166–T186]** The map switcher offers aerial photos, Signed trails, Open access land
+  (England from zoom 11, Wales from 12), Gaps in OSM (from zoom 14), and, on OS Data Hub's Premium
+  plan, OS Explorer and OS paths. A **key** at the bottom right says what each colour and mark on
+  screen means, for what's on only; an overlay whose service doesn't answer within 30 seconds says
+  *couldn't load just now* rather than looking empty.
+- **R13.4 [Built, T169]** The map keys can be added, changed and deleted in the Admin panel's **API
+  keys**; one saved there wins over one in the app's settings, and is never backed up.
+- **R13.5 [Built, T188–T193]** **Hotspots** mark somewhere across the country worth going to for the
+  Activity chosen, with its km, only that Activity's: a Gravel Ride's Gravel Off-road networks of
+  25 km or more; a Trail Ride's byways within 2 km of one another, 10 km or more of them; a Run's
+  5 km squares holding 75 km or more of off-road ground it may use. Clicking one starts there.
+- **R13.6 [Built, T194, T201]** **Wend It!** on a route brought in (a GPX, an Outing made a route, a
+  Saved Route) offers its variations with less road, most saved first: each keeps its start, its
+  turning points, within 15% of its length, half or more of the route, and no more than 50 m more
+  Main Road; no two share more than 90% of their ground. With no better way, it says so. A variation
+  is on the map all the way, nudged or not.
+- **R13.7 [Built, T195]** **Usual** in Outings lists each route run much the same way three times or
+  more (its start within 300 m, its length within 10%, its line within 300 m), once, by its latest,
+  most run first, with how often. One back where it began has **Wend It!** beside To route.
+- **R13.8 [Built, T200]** The **Rules** panel, and How it works, list the rules a route is chosen by,
+  weightiest first with their exceptions, from the figures the planner uses.
+- **R13.9 [Built, T145, T174–T175, T181–T183, T199]** Main Roads are crossed at real crossings; a
+  Main Road with real pavements costs less on foot; an untagged public footpath mapped as a footway
+  counts as Off-road; ways for customers only are used, costed a little more and drawn striped; short
+  gaps in the map are joined under 5 m and offered from 5 m to 15 m; a path beside a big road, or an
+  unpaved one beside a road of 50 mph or more, is on that road's ground.
+
 ## TODO
 
 - R1.3: confirm whether ±1 km also suits long Gravel Rides, or whether the window
   should grow with Distance.
 - R6.5: set the match-confidence threshold after looking at real London Outings.
-- R9.5: Way Choice calibration needs its own design pass.
