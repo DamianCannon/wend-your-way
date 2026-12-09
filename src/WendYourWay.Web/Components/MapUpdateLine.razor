@@ -38,7 +38,7 @@
     }
     else if (_state.Kind is not MapUpdateKind.Running && _state.Newer)
     {
-        <button type="button" class="update" disabled="@(_starting || _state.Busy)" title="@(BusyTitle ?? "Download Geofabrik's newer map and build from it: about 3½ hours, the map in use kept till it's done")" @onclick="StartAsync">Update the map</button>
+        <button type="button" class="update" disabled="@(_starting || _state.Busy)" title="@(BusyTitle ?? "Download Geofabrik's newer map and build from it: about 5 hours, the map in use kept till it's done")" @onclick="StartAsync">Update the map</button>
     }
     @if (_refused is { } refused)
     {

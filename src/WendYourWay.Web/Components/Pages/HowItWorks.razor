@@ -30,8 +30,7 @@
         </div>
         <figcaption>
             Two pipelines fill one database: the map from public data, your history from Strava. The planner reads
-            only the part of the map near where you start. The dashed line is still to come: your runs will steer
-            Loops towards ground you know, or away from it.
+            only the part of the map near where you start.
         </figcaption>
     </figure>
 
@@ -80,7 +79,9 @@
                     hands you the GPX (or a TCX for a watch, or a QR code to send it
                     to your phone), its turns marked. Lists the car parks around the map in view, with Loop 1 from
                     each of the best five to compare. The Outings panel shows each of your runs (any you don't want deleted, for good), its gaps, and the
-                    app's stars beside your own.
+                    app's stars beside your own, and your usual runs. Wend It! offers a route you already run with fewer roads.
+                    Saved Routes keeps the Loops and routes you want again; Rules lists what a route is chosen by; the Admin
+                    panel brings in new runs, backs up and restores, keeps the map keys, and goes back to the map before. Help has the first-Loop tour and the practice map.
                 </p>
             </article>
         </div>
@@ -93,6 +94,10 @@
             <dt>Off-road</dt><dd>Unsurfaced and free of traffic: field paths, bridleways, tracks, woodland trails.</dd>
             <dt>Traffic-free</dt><dd>Paved but no cars: alleys, cut-throughs, park paths, greenwalks.</dd>
             <dt>Connector</dt><dd>Roads, and pavements beside them: the glue between the good bits.</dd>
+            <dt>Activity</dt><dd>What a Loop is for: a Run, a Gravel Ride, or a Trail Ride (on a road-legal motorbike, along byways with a recorded right for motors). The Activity decides which ways a Loop may use, and which hotspots show.</dd>
+            <dt>Main Road</dt><dd>A road with heavy traffic: costly enough that a Loop uses one only for a short link between better ground. On foot, one with real pavements costs less.</dd>
+            <dt>Crossing</dt><dd>Where a Loop crosses a road rather than going along it: costed by how busy the road is and whether there are lights, a zebra or nothing. Footbridges and underpasses cost almost nothing, so a detour to one is usually worth it.</dd>
+            <dt>Obstacle</dt><dd>A gate, stile, kissing gate, cattle grid, barrier or ford: free on a Run (Explain? still shows it), costed on a Gravel Ride, never forbidden.</dd>
             <dt>Outing</dt><dd>One of your own runs, walks or rides, imported from Strava or a GPX file.</dd>
             <dt>Off-road network</dt><dd>Green ground joined up, across short road links: how long a Loop can stay off roads there.</dd>
             <dt>Trailhead</dt><dd>A public car park beside a large Off-road network: the car parks listed around here.</dd>
@@ -125,8 +130,8 @@
             <table>
                 <thead><tr><th>Data</th><th>To refresh</th></tr></thead>
                 <tbody>
-                    <tr><td>OpenStreetMap</td><td>Download <code>great-britain-latest.osm.pbf</code> from Geofabrik, then <code>wend network build</code> it: about 4&frac12; hours, best overnight.</td></tr>
-                    <tr><td>Byways (Trail Rides)</td><td><code>scripts/get-rights-of-way.ps1</code>, then <code>wend network rebuild</code>.</td></tr>
+                    <tr><td>OpenStreetMap</td><td><strong>Update the map</strong> at the foot of the Request panel (it says when Geofabrik has a newer map), or <code>wend update</code>: downloads Geofabrik's Great Britain and builds from it, about 5 hours, best overnight. If a new map turns out bad, <strong>Go back to the map of …</strong> in the Admin panel.</td></tr>
+                    <tr><td>Byways (Trail Rides)</td><td><code>wend byways get</code>, then <code>wend network rebuild</code>.</td></tr>
                     <tr><td>Place names</td><td>OS Open Names, quarterly: fetched and loaded by <strong>Update the map</strong> when OS has a newer release (the Admin panel says which is in use), or <code>wend places import</code> by hand.</td></tr>
                     <tr><td>Heights</td><td>OS Terrain 50, yearly: fetched by <strong>Update the map</strong> when OS has a newer release, before it builds, or new tiles in <code>data/terrain50/asc</code> and <code>wend network rebuild</code> by hand.</td></tr>
                     <tr><td>Your runs</td><td>A new Strava export: <code>wend outings import-strava</code> adds only what's new.</td></tr>
@@ -144,12 +149,13 @@
                 <tbody>
                     <tr><td>C# on .NET 10</td><td>The app, the command line and the tests</td></tr>
                     <tr><td>Blazor Server</td><td>This web page, written in C#</td></tr>
-                    <tr><td>PostgreSQL 17 + PostGIS 3.6</td><td>The database that understands maps</td></tr>
-                    <tr><td>osm2pgsql 2.3</td><td>Loads OpenStreetMap files into it</td></tr>
+                    <tr><td>PostgreSQL 17 + PostGIS 3.6 or later</td><td>The database that understands maps</td></tr>
+                    <tr><td>osm2pgsql 2.3 or later</td><td>Loads OpenStreetMap files into it</td></tr>
                     <tr><td>Npgsql and DbUp</td><td>Talks to the database; applies its changes in order</td></tr>
                     <tr><td>OpenStreetMap via Geofabrik</td><td>The paths and roads</td></tr>
                     <tr><td>Garmin FIT SDK</td><td>Reads watch files in your Strava export</td></tr>
                     <tr><td>Leaflet 1.9 + Thunderforest</td><td>Draws the map; the map pictures, with Ordnance Survey, CyclOSM, OpenTopoMap, Esri's aerial photos, Waymarked Trails and access land from Natural England and Natural Resources Wales (the only online services)</td></tr>
+                    <tr><td>Proj4Leaflet and MapLibre</td><td>OS Explorer's British grid; OS paths' vector tiles</td></tr>
                     <tr><td>OS Terrain 50 and OS Open Names</td><td>Heights for climbing; place names and postcodes for search</td></tr>
                     <tr><td>Our own A* route finder</td><td>Finds Loops, with costs that change with every Request</td></tr>
                     <tr><td>QRCoder</td><td>Draws the QR code that sends a route to your phone</td></tr>
@@ -176,7 +182,7 @@
             to the two ways and OpenStreetMap's editor there, to see what the problem is. The key at the bottom right says what each colour and
             mark on screen means, only for what's on (Signed trails by level: international, national, regional, local); an
             overlay whose service is down or doesn't answer within 30 seconds says "couldn't load just now" there, rather than
-            looking empty, and is asked again as the map moves; click Key to fold it away. Also on the Premium plan, OS Explorer is the paper
+            looking empty, and is asked again as the map moves; the arrow in its top right-hand corner folds it away. Also on the Premium plan, OS Explorer is the paper
             Explorer map's 1:25 000 at zooms 14 to 16, best at 14 and 15, for rights of way, field boundaries and access land.
             Ordnance Survey serves it on Britain's own grid, not the web grid every other map is cut on, so while it's chosen
             the map works in that grid: the Loop, pins and clicks stay where they were, but Off-road networks, Signed trails
