@@ -62,11 +62,13 @@ weights themselves.
 _Avoid_: slider, weight, preference, setting.
 
 **Novelty**:
+_Dropped in the backlog review of 8 November 2026; kept here for the record._
 The Lean towards unfamiliar ground. At zero, Familiarity is ignored; the higher
 it is, the more strongly Loops are steered onto ground no Outing has covered.
 _Avoid_: surprise, exploration, discovery.
 
 **Heading**:
+_Dropped in the backlog review of 8 November 2026; kept here for the record._
 The compass direction a Request would like its Loops to head towards, and how
 strongly. With no Heading, Loops may go any way.
 _Avoid_: direction, bearing, bias, orientation.
@@ -114,6 +116,12 @@ turning points, about its length, and half or more of the route, with no more Ma
 Nudge: the whole route is found again, not a stretch of it.
 _Avoid_: optimise, improve, reroute.
 
+**Usual run**:
+A route the user has run much the same way three times or more: its start within 300 m, its
+length within 10%, its line within 300 m. Listed once, by its latest Outing, most run first; one
+back where it began can be wended in one click.
+_Avoid_: favourite, regular route, commute.
+
 **Saved Route**:
 A Loop or Point-to-point the user has chosen to
 keep by name, so it can be run again and exported; listed under Saved Routes.
@@ -130,6 +138,7 @@ Breakdown is what earns their trust.
 _Avoid_: score, stats, summary.
 
 **Reference Loop**:
+_Not built as such: the rated-Loop guard (STORY-045) checks Loops you've rated instead._
 A Loop the user has personally judged, kept with their verdict in the
 git-ignored `data/reference-loops/`, used to check the scoring: however the
 weights change, every Loop they called very good must keep outscoring every one
@@ -185,6 +194,7 @@ which surface and traffic alone cannot.
 _Avoid_: green index, nature, scenery.
 
 **Obscurity**:
+_Designed, not built yet._
 How hidden and unlikely a way is: the narrow alley or forgotten cut-through that
 an ordinary router would never pick. A bonus that separates a good Traffic-free
 alley from a dull roadside cycle path.
@@ -200,6 +210,7 @@ them would be a Push (user, 2026-11-05).
 _Avoid_: barrier (only one kind), impediment, blocker.
 
 **Attraction**:
+_Designed, not built yet._
 Anything along the way that enriches a Loop: a view, a watermill, a hillfort, a
 café. A mild bonus and a reason to take a Spur, never the point of the Loop. A
 stretch with a wide open view counts as well as a single place.
@@ -215,12 +226,14 @@ where anyone would choose to run, though its Hazard is lower than the road's.
 _Avoid_: link, road section, gap.
 
 **Hazard**:
+_Designed, not built yet._
 How dangerous a Connector is per metre to be on, driven by traffic speed, traffic
 volume, and whether there is a pavement or verge to step onto. A quiet
 residential street linking two good trails has almost none.
 _Avoid_: risk, danger score, safety.
 
 **Exposure**:
+_Designed, not built yet._
 Hazard accumulated over the length of a Connector. A very hazardous road is
 acceptable for a short enough stretch; what the user balances is Exposure, not
 Hazard alone.
@@ -278,6 +291,7 @@ one closed by a Traffic Regulation Order; where it can't tell, the way is not us
 _Avoid_: permission, allowed ways, right of way (only one kind of Access).
 
 **Unconfirmed Access**:
+_Designed, not built yet._
 A way where the Network cannot tell whether an Activity may use it, typically a
 park path on a Gravel Ride where there is no Definitive Map, or on a Trail Ride a
 green lane (an unclassified road off the tarmac), OSM's byway where no Definitive Map
@@ -292,6 +306,7 @@ to Access.
 _Avoid_: dismount, walk section, shortcut.
 
 **Opening Hours**:
+_Dropped in the backlog review of 8 November 2026; kept here for the record._
 The times a gated way such as a park or cemetery can be used. Ways known to be
 closed while the user would be on them are left out; ways with opening hours,
 known or suspected, are always flagged on the Loop.
@@ -350,11 +365,13 @@ it's passable.
 _Avoid_: gap on its own (that word is an Outing's), link, bridge (a bridge is a way).
 
 **Chosen Outing**:
+_Dropped in the backlog review of 8 November 2026; kept here for the record._
 An Outing whose route the user picked themselves, as opposed to a race, a club
 run following someone else, or a commute. Only Chosen Outings yield Way Choices.
 _Avoid_: own run, free run, genuine run.
 
 **Way Choice**:
+_Dropped in the backlog review of 8 November 2026; kept here for the record._
 A point on a Chosen Outing where the user could have gone two or more ways and
 still finished at about the same length: the way taken, and the ways passed up
 (the alley over the high street, the footbridge over the lights). Way Choices,
@@ -364,6 +381,7 @@ Saved Loop is not a Chosen Outing: only its Deviations count.
 _Avoid_: detour evidence, training data, preferences, history.
 
 **Deviation**:
+_Dropped in the backlog review of 8 November 2026; kept here for the record._
 A place where an Outing that followed a Saved Loop left the planned line. The
 user says why (Blocked, Grim, found better, or just felt like it), which becomes a
 Mark and also counts as a Way Choice. The Loop as a whole is never rated:
@@ -380,11 +398,13 @@ usual reason a path goes bad.
 _Avoid_: rating, flag, report, review.
 
 **Pace**:
+_Designed, not built yet._
 The user's usual speed for an Activity, taken from their Outings. Used to judge
 when a Loop will reach a way with Opening Hours, not just when it starts.
 _Avoid_: speed, tempo.
 
 **Familiarity**:
+_Dropped in the backlog review of 8 November 2026; kept here for the record._
 How often the user has already covered a stretch of ground, counted across all
 their Outings. How much it matters to a Request is set by its Novelty Lean.
 _Avoid_: history, heatmap.
@@ -395,6 +415,12 @@ _Avoid_: history, heatmap.
 Every way a Loop could use, together with what is known about each one: Access,
 surface, traffic and Obscurity. What the generator searches.
 _Avoid_: graph, map data, OSM.
+
+**Practice map**:
+A small Network of Richmond Park and around that ships with the app, built in seconds into a
+database of its own, to try Wend Your Way on before building a region. Nothing done on it
+touches the user's own Network or Outings, and it's emptied each time it opens.
+_Avoid_: demo, sandbox, sample data.
 
 **Off-road network**:
 Off-road and Traffic-free Segments joined to one another, and across a single
@@ -452,11 +478,13 @@ _Avoid_: map, tiles, background.
 ## Out on a Loop (version 2)
 
 **Decision Point**:
+_Designed, not built yet._
 A junction where a Loop leaves the obvious line, such as turning into an alley
 rather than carrying straight on. Most junctions are not Decision Points.
 _Avoid_: turn, junction, waypoint.
 
 **Cue**:
+_Designed, not built yet._
 A short heads-up while the user is out on a Loop: a Decision Point, an Attraction,
 a hazardous Crossing, a way with Opening Hours, or the start of unfamiliar ground.
 Never a running commentary.
