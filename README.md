@@ -58,6 +58,9 @@ folder, e.g. `docker compose run --rm -v ./opname:/opname wend places import /op
 
 ### On Windows, without Docker
 
+These steps are followed from scratch on a fresh Windows machine by the **Clean setup** check (Actions →
+Clean setup → Run workflow, started by hand), and the Docker way by the **Docker** check on every change.
+
 ```powershell
 # once, from an administrator PowerShell: .NET 10 SDK, PostgreSQL 17 + PostGIS, osm2pgsql.
 # It asks for PostgreSQL's own (postgres) password: if PostgreSQL isn't installed yet, choose one and keep it;
