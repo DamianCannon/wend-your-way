@@ -16,14 +16,14 @@ How Wend Your Way is built. The vocabulary is in [CONTEXT.md](../CONTEXT.md), an
 |---|---|
 | Language / runtime | C# on **.NET 10** (LTS; .NET 8 support ends Nov 2026) |
 | UI | **Blazor Server**, bound to localhost, with a small **Leaflet** JavaScript module for the map |
-| Basemap | **Thunderforest Outdoors** raster tiles (free hobby key) |
+| Basemap | **Thunderforest Outdoors** raster tiles (free hobby key) by default; also OpenCycleMap, Ordnance Survey's Outdoor and Explorer (on British National Grid, [ADR 0008](adr/0008-os-explorer-switches-the-live-map-to-britains-grid.md)), CyclOSM, OpenTopoMap and Esri's aerial photos; overlays of the app's own (Off-road networks, Hotspots, Gaps in OSM) and others' (Waymarked Trails, open access land from Natural England and Natural Resources Wales, OS paths as vector tiles drawn by MapLibre) |
 | Database | **PostgreSQL 17 + PostGIS**, accessed with Npgsql (+ NetTopologySuite for geometry), migrations as plain SQL in `db/migrations`, embedded in `WendYourWay.Data` and applied in name order by DbUp |
 | Routing | **Our own A\* router, in-process**, over a Network slice held in memory ([ADR 0006](adr/0006-route-in-process-over-network-slices.md)) |
 | OSM import | **osm2pgsql** (flex output, Lua style) from the Geofabrik Great Britain extract |
 | Elevation | **OS Terrain 50** (OS open data, 50 m grid), its ASCII grid tiles read by the build in C# and sampled per Segment (T049), and by the app for a planned Loop's elevation profile (T051; `Terrain:Folder`, default `data/terrain50/asc`) |
 | Coordinates | Stored in **British National Grid (EPSG:27700)**, so lengths and buffers are in metres; converted to WGS84 only at the edges (Leaflet, GPX) |
 | Tests | **NUnit**, written test-first with the `tdd` skill, named Feature / Scenario / Specification after the stories |
-| Hosting | The user's laptop (16 GB RAM, 8 cores). £0 running costs. Installed natively by `scripts/setup.ps1` (winget); no Docker, no Java |
+| Hosting | The user's laptop (16 GB RAM, 8 cores). £0 running costs. Installed natively by `scripts/setup.ps1` (winget), opened by the launcher (`WendYourWay.Launcher`, a window of its own); no Java. For others, also `docker compose` on any computer (T142). Both ways are followed from scratch by GitHub checks: **Docker** on every change, **Clean setup** (Windows) when started by hand (T144) |
 
 ## Components
 
@@ -36,7 +36,7 @@ flowchart LR
     DATA[WendYourWay.Data<br/>PostgreSQL access + ingest pipelines]
     PG[(PostgreSQL + PostGIS)]
   end
-  TF[(Thunderforest tiles)]
+  TF[(Map tiles and overlays)]
   UI --> CORE
   UI --> DATA
   CLI --> DATA
@@ -49,12 +49,13 @@ flowchart LR
 | Project | Responsibility |
 |---|---|
 | `WendYourWay.Core` | The model and everything that judges or builds a Loop: Segment, Loop, Request, Activity, Breakdown, `ScoringWeights`, the **edge cost function**, the **A\* router**, Retrace by same ground, Flow, Exposure, Crossings, distinctness, the Main Road rule, Leans and Heading, and **generation** (anchors, candidates, top-five selection, re-ranking, Nudge repair). Defines the ports `INetworkSlices` and `IUserKnowledge`. **No I/O, no clock, no database.** |
-| `WendYourWay.Data` | Implements the ports against PostgreSQL; owns `db/migrations`, the repeatable `db/functions` and the plpgsql Network Build; plans Loops for the screen, finds the car parks in view and compares their Loops, and writes GPX (`Planning/`); searches places (`Places/`); the ingest pipelines (OSM via osm2pgsql, OS Terrain 50, OS Open Names, DfT traffic counts, rowmaps, Strava export). |
-| `WendYourWay.Web` | Blazor Server pages: Request, car parks around here, place search, the Loop card with its Breakdown, GPX export and import, Nudges, Saved Routes, Blocked Marks, Outings (filtered by the user's stars and by name, renamed, deleted); later triage. The planner page is a view: its state and what the user does to it are `Planning/PlannerSession`, which draws through `IPlannerMap` (that `MapView` implements) and is built of `PlannerHistory`, `RouteNames`, `SavedNames`, `NudgeNotes` and `StartsAround`, each specced without a page (T124). |
-| `WendYourWay.Cli` | `wend`: Network build, rebuild and `network offroad`; Outings import and score; `places import`; `backup`; later setup check. |
+| `WendYourWay.Data` | Implements the ports against PostgreSQL; owns `db/migrations`, the repeatable `db/functions` and the plpgsql Network Build; plans Loops for the screen, finds the car parks in view and compares their Loops, and writes GPX (`Planning/`); searches places (`Places/`); the ingest pipelines (OSM via osm2pgsql, OS Terrain 50, OS Open Names, rowmaps, Strava export and loose GPX, TCX and FIT). |
+| `WendYourWay.Web` | Blazor Server pages: Request, car parks around here, place search, the Loop card with its Breakdown and Explain?, GPX and TCX export, QR to the phone, GPX import, Nudges, Wend It!, Saved Routes, Blocked Marks, Outings (filtered by the user's stars, by name, and to usual runs; renamed, deleted), the Rules panel, the Admin panel (map in use and going back, imports, backups and restores, API keys, disk), Help (the first-Loop tour, the practice map), the map key, and How it works. The planner page is a view: its state and what the user does to it are `Planning/PlannerSession`, which draws through `IPlannerMap` (that `MapView` implements) and is built of `PlannerHistory`, `RouteNames`, `SavedNames`, `NudgeNotes` and `StartsAround`, each specced without a page (T124). |
+| `WendYourWay.Cli` | `wend`: Network build (from a file or `--region`), `regions`, rebuild, `offroad` and `back`; `update` (Geofabrik's map and OS's data, as a job); `byways get`; `practice`; Outings import (Strava, GPX, Downloads), score and calibrate; `routes move`; `places import`; `backup` and `restore`. |
+| `WendYourWay.Launcher` and `WendYourWay.Launching` | The Windows launcher: rebuilds the app and `wend` when their code changed, then opens the planner in a WebView2 window of its own; `--install` makes its shortcuts. `Launching` holds what it decides, as a plain library specced in Core.Specs. |
 
-Tests: `WendYourWay.Core.Specs` (fast, pure) and `WendYourWay.Integration.Specs`
-(`[Category("Integration")]`, needs local PostgreSQL).
+Tests: `WendYourWay.Core.Specs` (fast, pure), `WendYourWay.Integration.Specs`
+(`[Category("Integration")]`, needs local PostgreSQL), and `WendYourWay.Web.Specs` (the screens in bUnit, and the served app).
 
 The rule of the layout: **Core depends on nothing; everything else depends on
 Core.** Scoring, routing and generation can all be tested with no database and
@@ -112,45 +113,86 @@ Request ─► snap the start to the nearest junction of the slice's largest usa
            piece, at most 500 m away (planned: never onto a Main Road, never
            across a railway or river)
         ─► load (or reuse) the Network slice around it
-        ─► choose anchors: both ends of nearby Corridors, unfamiliar Segments
-           (Novelty), Attractions, Vias
-        ─► build candidate Anchor sets: start → Anchors → start, on a circle
-           sized from the Distance and shifted towards the Heading by its
-           strength; correct the radius from the lengths of the first
-           candidates (London detours a lot)
+        ─► build candidates two ways: start → one or two destinations (gates of
+           large Off-road networks within reach, T041) → start; and start →
+           two or three Anchors on a circle sized from the Distance → start,
+           correcting the radius from the lengths of the first candidates
+           (London detours a lot)
         ─► find each candidate's Paths with A* (used same-ground groups
            penalised for later Paths)
         ─► drop candidates outside the Distance window; score the rest per km
         ─► apply the Main Road rule; pick five Loops sharing ≤ 30% ground
         ─► stream: the best five so far go to the UI after every round,
-           until the budget (~25 s) runs out or rounds stop improving
+           until the budget runs out or rounds stop improving
 ```
 
-A Corridor Anchor sits at **both ends** of the Corridor, so the Path between them
-runs along it. This is Trail Router's quality lesson, and how Flow gets designed
-in rather than hoped for.
+Destinations are Trail Router's quality lesson: between neighbouring gates of a park the cheapest
+way is usually round its edge, and back from a gate up a river the way home takes the other bank,
+so Flow is designed in rather than hoped for. (Anchors at both ends of a Corridor, unfamiliar
+ground (Novelty) and Attractions were designed as anchors; Novelty was dropped on 8 November 2026,
+and the others aren't built.)
 
-### Leans, Heading and instant re-ranking
+### Leans and instant re-ranking
 
-Every scored candidate is kept for the life of the Request, with the per-quality
-totals its score was built from (Off-road, Greenery and climbing per km,
-unfamiliar share, Flow, Exposure, Retrace, and its centre-of-mass bearing from
-the start). When a Lean or the Heading moves, Core **re-scores the kept
-candidates from those totals**. No routing is needed, so the pager updates
-while the user drags. A background round then routes new candidates with the
-new multipliers and Heading, and merges them in. Bounds on each Lean live in
-`ScoringWeights`. The Main Road rule and Access sit outside the Leans, so no
-Lean can override them ([ADR 0007](adr/0007-leans-steer-requests-weights-stay-fixed.md)).
+There are two Leans, **Hills** and **Off-road** (−1 to +1). Every Loop found is
+kept for the life of the Request, with the totals its score was built from.
+When a Lean moves, the Loops found are **re-ranked from those totals**
+(`IOfferedLoops.ReRankAsync`, T053). No routing is needed, so the pager updates
+while the user drags. A background search then routes new candidates at the new
+Leans and merges them in (`SearchAsync`, T053b). The Main Road rule and Access
+sit outside the Leans, so no Lean can override them
+([ADR 0007](adr/0007-leans-steer-requests-weights-stay-fixed.md)). A Heading
+Lean was designed and dropped (8 November 2026); a Loop's bearing from its
+start (`LoopHeading`) is used only to tell Loops apart.
 
-The last Request's settings (start, Activity, Distance, Leans, Heading) are
-saved in `app.settings.last_request` (jsonb) and restored on load.
+The last Request's settings (start, Activity, Distance, Leans, and a
+Point-to-point's finish) are saved in `app.settings.last_request` (jsonb) and
+restored on load.
 
 **Nudges** reuse the same machinery locally. A Via is inserted between the two
 nearest Anchors, and only the two adjacent Paths are re-found. An Avoid makes
 that Segment impassable, and only the Path containing it is re-found. The rest
 of the Loop is kept, and the whole Loop is re-scored.
 
+### Around the planner (T145–T203)
+
+- **Routes brought in** (a GPX, an Outing made a route, a Saved Route) are matched onto the slice
+  (`Planning/RouteMatching`), point to point where they don't come back to their start, any stretch
+  off the map kept as a gap. **Wend It!** (`Core/Loops/WendIt`, T194) finds the route again through
+  its turning points and offers variations with less road: each within 15% of its length, keeping
+  half or more of it, no more than 50 m more Main Road, and no two sharing more than 90% of their
+  ground. A variation, and any nudge of one, is the planner's own Loop, drawn on the map all the way
+  (T201). **Usual runs** (`PostgisOutingViews.UsualAsync`, T195) group the Outings back where they
+  began by start, length and line (Hausdorff within 300 m), in SQL, after a cheap numeric prefilter.
+- **Hotspots** (`Planning/Hotspots`, T188–T193) are found by the build for each Activity: a Gravel
+  Ride's from its Gravel Off-road networks, a Trail Ride's from byways near one another
+  (`TrailRideHotspotsPhase`), a Run's from 5 km squares dense with off-road ground (`RunHotspotsPhase`).
+- **The Rules panel** (`Core/Scoring/Rules`, T200) is written from `ScoringWeights` and the ground
+  rules' constants (`Core/Network/GroundRules`), weightiest first; an integration spec checks those
+  constants against the SQL that uses them, so the list can't say one thing while the build does another.
+- **The practice map** (`Data/PracticeMap`, T161) is a fixture of Richmond Park shipped with the app,
+  built into `<name>_practice` beside the app's own database; only a database so named (or `_test`)
+  is ever built over or emptied by it.
+- **Long jobs** (a map update, `network back`, an import, a restore) run as `wend` in a process of
+  their own, one at a time, their words in `data/logs/`; the planner shows the one under way and how
+  it ended, and keeps the laptop awake meanwhile.
+
 ## Data flow: building the Network
+
+> **Designed and as built (checked 9 December 2026, T204).** The flow and the data model below were
+> written as the design, and some of their names were built differently or not at all:
+>
+> | Designed | As built |
+> |---|---|
+> | `derive_access()` | `run_access()`, `ride_access()`, `trail_access()`, one per Activity |
+> | `attach_obstacles()` | `find_obstacles()` into `network.segment_obstacles` |
+> | `derive_crossings()` | `network.crossing_nodes`, made in `build_segments()` (T145) |
+> | `derive_greenery()`, `build_corridors()` | worked out in `build_segments()`: each Segment's Greenery, and the Corridor name it carries (T037) |
+> | `network.definitive_ways`, rowmaps fetched on first touch | `wend byways get` into `data/rights-of-way`, read by the build into `rights_of_way.byways` |
+> | `app.saved_loops` | `app.saved_routes` |
+> | `reattach_user_data()` | none needed: user data is keyed by OSM identity; Saved Routes the map changed under are moved by `wend routes move` |
+> | `derive_hazard()`, `network.traffic_counts` (DfT), `derive_obscurity()`, `network.attractions`, `app.reference_loops` | not built |
+> | `derive_opening_hours()`, `refresh_familiarity()`, `network.familiarity`, `app.deviations` | dropped (backlog review, 8 November 2026) |
 
 *Brought up to date in one go (T127):* `wend update` takes an advisory lock that
 `wend network build` and `rebuild` take too (one at a time), finishes a run that
@@ -242,9 +284,9 @@ Geofabrik great-britain-latest.osm.pbf
     OS Terrain 50 (ASCII grid tiles) ─► read in place from data/terrain50/asc (input to climbing);
                                          wend update fetches OS's newer release first (T171)
     OS Open Names (CSV, zipped)      ─► places.names, by wend update after it builds, when OS's is newer (T171)
-    DfT AADF traffic counts (CSV)    ─► network.traffic_counts (input to derive_hazard)
-    rowmaps GeoJSON per authority    ─► network.definitive_ways (input to derive_access;
-                                         fetched the first time a Request or Outing touches it)
+    DfT AADF traffic counts (CSV)    ─► network.traffic_counts (input to derive_hazard: not built)
+    rowmaps GeoJSON per authority    ─► rights_of_way.byways, from wend byways get (input to trail_access;
+                                         the build stops without them)
 ```
 
 **Why the Great Britain extract when Scotland is out of scope?** It's one file
@@ -383,8 +425,8 @@ has no projection library, so the build transforms to British National Grid as i
 | `osm.routes` and `osm.route_ways` (new) | Relations `type=route` with `route` hiking, foot, walking, running, bicycle or mtb (tags whole: name, network, ref), and their member ways in order | Corridors (T037): the Capital Ring, the London LOOP, National Trails |
 | `osm.countries` | As built (T030) | The England and Wales clip |
 
-Not from OSM, and so not in the style: OS Terrain 50 (hills), DfT traffic counts (Hazard),
-councils' rights-of-way maps (Access), OS Code-Point Open and Open Names (place search).
+Not from OSM, and so not in the style: OS Terrain 50 (hills), DfT traffic counts (Hazard, not built),
+councils' rights-of-way maps (Access), OS Open Names (place search and postcodes).
 
 ## Data model
 
@@ -537,7 +579,7 @@ CREATE TYPE deviation_reason  AS ENUM ('blocked', 'grim', 'found_better', 'felt_
 CREATE TABLE app.settings (                     -- single row
   id            serial primary key check (id = 1),
   home          geometry(Point, 27700) not null,
-  last_request  jsonb                           -- start, Activity, Distance, Leans, Heading; null before the first Request
+  last_request  jsonb                           -- start, Activity, Distance, Leans, finish; null before the first Request
 );
 
 CREATE TABLE app.saved_loops (
@@ -701,15 +743,18 @@ read. The app's connection string is therefore password-free:
 ## Trust boundary
 
 The app binds to `localhost` only, by default. There are no accounts, because
-anyone at the keyboard is the user. Reaching it from the phone on home Wi-Fi is
-an explicit opt-in setting, documented with its risk: the app holds the user's
-home location and full activity history. The only outbound calls are to
-Thunderforest (tiles; the API key lives in `dotnet user-secrets`, never in git)
-and to the data sources (Geofabrik, OS open data, DfT, rowmaps). Place search is
-answered from the local `places` schema; what's typed is never logged or kept, as
-a postcode typed may be home's. Home itself is never stored in the database. PostgreSQL
-listens on localhost only. `wend backup` writes a dated `pg_dump` of the `app`
-schema; keep copies somewhere off the laptop (e.g. OneDrive).
+anyone at the keyboard is the user. The phone is reached only by the QR code: a
+listener of its own on the Wi-Fi, for ten minutes and one download of one GPX,
+never the app itself (the app holds the user's home location and full activity
+history). The only outbound calls are to the map pictures (Thunderforest, Ordnance
+Survey, CyclOSM, OpenTopoMap, Esri, Waymarked Trails, Natural England, Natural
+Resources Wales: from the browser) and to the data sources (Geofabrik, OS's
+Downloads API, rowmaps). The map keys live in `dotnet user-secrets` or in the
+database (the Admin panel's API keys, never backed up), never in git; a pre-commit
+hook refuses home's coordinates and the keys. Place search is answered from the
+local `places` schema; what's typed is never logged or kept, as a postcode typed
+may be home's. Home itself is never stored in the database. PostgreSQL listens on
+localhost only. Backups (`pg_dump` of the `app` schema) go to OneDrive by themselves.
 
 ## Solution layout
 
@@ -717,6 +762,7 @@ schema; keep copies somewhere off the laptop (e.g. OneDrive).
 WendYourWay.sln
 src/
   WendYourWay.Core/    WendYourWay.Data/    WendYourWay.Web/    WendYourWay.Cli/
+  WendYourWay.Launcher/    WendYourWay.Launching/   # the Windows launcher, and what it decides
 db/
   migrations/0001_*.sql      # schema, once each
   functions/*.sql            # plpgsql, re-applied on every run
@@ -724,7 +770,10 @@ db/
 scripts/
   setup.ps1                  # admin: .NET 10 SDK + PostgreSQL 17 (winget), PostGIS (OSGeo bundle), osm2pgsql (zip → tools/)
   cut-fixture.ps1/.sql       # a square of the built Network as an .osm.gz fixture
+  get-rights-of-way.ps1      # the byways, as `wend byways get` now does on any machine
 .githooks/pre-commit         # refuses home coordinates and the map key
+.github/workflows/           # docker.yml (on code changes), clean-setup.yml (by hand): set up from scratch
+Dockerfile, compose.yaml     # the Docker way (T142)
 tests/
   WendYourWay.Core.Specs/          # pure: ASCII maps, reference search, mutation-checked rules
   WendYourWay.Integration.Specs/   # [Category("Integration")]: needs local PostgreSQL; Fixtures/*.osm(.gz);
@@ -745,20 +794,25 @@ tests/
 | Blazor **Server**, not WebAssembly | The server *is* the laptop; the live connection streams Loops as they're found | WebAssembly: ships the app into the browser for no benefit |
 | User data keys Segments by OSM identity ([ADR 0005](adr/0005-user-data-keys-segments-by-osm-identity.md)) | The Network is rebuilt and renumbered; Marks and Outings must survive | FKs into `network` (they would block or cascade-delete on every rebuild) |
 | Build into `network_next`, then swap | The app keeps working during an hours-long build; a failed build changes nothing; one-step rollback | One long transaction on `network` (locks the app out; no rollback) |
-| Buffer coverage for Outings in the first cut | Familiarity counts same-ground groups, so pavement ambiguity doesn't matter; much simpler than sequence matching | Hidden Markov map-matching now (only Deviations and Way Choices need it, both version 1) |
+| Buffer coverage for Outings | Coverage shows the ground an Outing covered and its gaps (Familiarity, which would have counted same-ground groups, was dropped), so pavement ambiguity doesn't matter; much simpler than sequence matching | Hidden Markov map-matching now (only Deviations and Way Choices need it, both version 1) |
 | OS Terrain 50 for elevation | Open, already in British National Grid, enough for climbing totals | Environment Agency LiDAR (England only, huge); SRTM (coarser, WGS84) |
 | British National Grid (27700) storage | Metres everywhere: lengths, 12 m same-ground sampling, 30 m Greenery buffers | WGS84 storage (every length needs geography casts) |
-| Four projects | One developer; Core's purity is the boundary that matters | Seven projects (ceremony without benefit) |
+| Four projects, and the launcher's two | One developer; Core's purity is the boundary that matters; the launcher (Windows only) kept apart so the rest builds anywhere | Seven projects (ceremony without benefit) |
 | Dapper + SQL migrations (DbUp) | Fits the plpgsql-first house style; SQL stays visible | EF Core (fights plpgsql functions and PostGIS-heavy SQL) |
-| Leaflet + Thunderforest Outdoors | Raster tiles in a path-friendly style need nothing heavier | MapLibre (vector-first); self-hosted Protomaps (paths not emphasised) |
+| Leaflet + Thunderforest Outdoors | Raster tiles in a path-friendly style need nothing heavier; MapLibre is loaded only for OS paths, which OS serves as vector tiles (T173) | MapLibre for the whole map (vector-first); self-hosted Protomaps (paths not emphasised) |
 | OS Explorer by switching the live map to British National Grid in place, one zoom per web zoom (ADR 0008) | OS serves its 1:25 000 on that grid alone; no zoom number elsewhere changes | Recreating the map on the other grid; warping OS tiles onto the web grid |
-| Native installs, no Docker | Docker's Linux VM would eat several GB of a 16 GB laptop | Docker Desktop |
+| Native installs on the author's laptop; Docker offered to others (T142) | Docker's Linux VM would eat several GB of a 16 GB laptop; on another computer, one command is the easiest way in | Docker Desktop |
 | Great Britain PBF, Scotland clipped in PostGIS | One file; a clip is needed anyway, since Geofabrik's England and Wales extracts overlap their borders | England + Wales extracts, which osm2pgsql reads together (about 15% smaller) |
 | Lighting not modelled | The user doesn't run or ride where it matters | `lit=*` penalty after sunset |
 
 ## TODO
 
-- Pick an OSM `opening_hours` evaluator for .NET (with sunset for "dusk"), or evaluate a supported subset. Until then, ways with hours are flagged, not evaluated.
-- Tune the Hazard defaults (UK speed limit by road class, sidewalk handling, AADF thresholds for Main Road) against real London streets.
+On demand, when something feels slow or chooses badly (backlog review, 8 November 2026):
+
+- Memory and speed: slice caching, a compact struct-of-arrays slice, or a routing-graph file written
+  by the build. Route precomputation such as contraction hierarchies doesn't fit, as costs change with
+  every Request.
+- Tune the Hazard defaults (UK speed limit by road class, AADF thresholds for Main Road) against real streets.
 - Define the Greenery buffer land-use list and the Obscurity features concretely.
-- Design ordered map-matching, Way Choice extraction and calibration (version 1).
+
+Dropped then: evaluating opening hours, and map-matching for Way Choices and Deviations.

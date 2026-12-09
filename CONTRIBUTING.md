@@ -4,17 +4,17 @@ Wend Your Way is a personal project, built by one developer with Claude Code. Th
 
 ## Get it running locally
 
-Windows 11 with PowerShell. The setup script installs everything natively (no Docker). Run it once from an **administrator** PowerShell; it asks for a password for the PostgreSQL superuser and is safe to re-run:
+Windows 11 with PowerShell, as the README's Getting started says (or Docker, on any computer). The setup script installs everything natively. Run it once from an **administrator** PowerShell; it asks for a password for the PostgreSQL superuser and is safe to re-run. Then, in an ordinary PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1   # .NET 10 SDK, PostgreSQL 17 + PostGIS, osm2pgsql; creates the database
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1   # .NET 10 SDK, PostgreSQL 17 + PostGIS, osm2pgsql; the databases
 dotnet build
-wend setup check          # (from Slice 1 onwards) confirms every piece is present and working
+git config core.hooksPath .githooks                         # refuses a commit carrying your Home or a map key
 ```
 
 The app connects as the `cutthrough` login, whose password lives only in `%APPDATA%\postgresql\pgpass.conf`, so connection strings never contain a password.
 
-Map data isn't committed. Download a Geofabrik extract (e.g. `greater-london-latest.osm.pbf`) into `data/`, then run `wend network build`. The Thunderforest API key lives in `dotnet user-secrets`, never in git.
+Map data isn't committed. Build a region as the README's Getting started says (`wend byways get`, then `wend network build --region <county>`), or try the practice map first (`wend practice`). The map keys live in `dotnet user-secrets` or the Admin panel's API keys, never in git.
 
 ## Run the tests
 
@@ -55,17 +55,21 @@ Routing specs draw their networks as ASCII maps (`tests/WendYourWay.Core.Specs/S
 ## Proposing a change
 
 - **Small and obvious** (a typo, a clear bug): commit straight to `main`.
-- **Anything bigger**: open an issue first, so the design question is settled before code, then work on a short-lived branch and open a pull request using the template.
-- Work items are [GitHub Issues](https://github.com/DamianCannon/wend-your-way/issues), one per task, titled with its id (`T138 · …`), labelled `task` and its stories, in a milestone for its part of the plan. One task is one reviewable, committable unit; its commit says `Closes #N`.
+- **Anything bigger**: open an issue first, so the design question is settled before code, then build it test-first; from outside, on a branch of your fork, with a pull request using the template.
+- Work items are [GitHub Issues](https://github.com/DamianCannon/wend-your-way/issues), one per task, titled with its id (`T138 · …`), labelled `task` and its stories. One task is one reviewable, committable unit; its commit says `Closes #N`.
 
 ## Commit messages
 
-[Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <imperative summary>`, for example:
+A task's commit is titled with its id and what the app does now, then why in a sentence or two, then
+`Closes #N` (or `Refs #N` for part of it), for example:
 
 ```
-feat(core): penalise reused same-ground groups when finding later Paths
-fix(data): clip segments to England and Wales before grouping
-docs(adr): record the in-process router decision
+T203: A map download follows Geofabrik on to the day's file when it's named over plain http
+
+Since 7 December 2026 Geofabrik sends an extract's -latest address on to the
+day's file over http, which .NET won't follow from https...
+
+Closes #207
 ```
 
-Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `chore`. Scopes are usually a project (`core`, `data`, `web`, `cli`) or a docs area (`adr`, `spec`, `plan`).
+Anything that isn't a task (a dependency bumped, a typo) says plainly what changed.
