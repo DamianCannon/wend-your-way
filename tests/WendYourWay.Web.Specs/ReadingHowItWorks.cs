@@ -28,7 +28,7 @@ public class ReadingHowItWorks
     [Test]
     public void It_names_what_WendYourWay_is_built_on() =>
         Assert.That(_context.Render<HowItWorks>().FindAll("table td:first-child").Select(td => td.TextContent),
-            Does.Contain("PostgreSQL 17 + PostGIS 3.6").And.Contain("osm2pgsql 2.3").And.Contain("Leaflet 1.9 + Thunderforest"));
+            Does.Contain("PostgreSQL 17 + PostGIS 3.6 or later").And.Contain("osm2pgsql 2.3 or later").And.Contain("Leaflet 1.9 + Thunderforest"));
 
     [Test]
     public void It_leads_back_to_the_map() =>
