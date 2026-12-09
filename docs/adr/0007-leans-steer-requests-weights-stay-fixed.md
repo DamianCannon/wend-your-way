@@ -1,5 +1,7 @@
 # Leans steer one Request; the scoring weights stay fixed
 
+> **Since (9 December 2026, T204):** two Leans were built, **Hills** and **Off-road**. The Greenery Lean wasn't built, and Novelty and the Heading were dropped on 8 November 2026. The weights are guarded by the user's rated Loops and stars (STORY-045) rather than Reference Loops.
+
 The UI offers four Leans (Greenery, Off-road, Hills, Novelty) and a Heading control. A Lean's centre is the calibrated weight in `ScoringWeights`. Moving it multiplies that one quality's contribution, within fixed bounds, for the current Request only. It changes both the router's edge cost and the Loop score for that Request, so the Loops genuinely change. The weights themselves stay in code and are never edited from the UI, and the Reference Loop tests check them at the centre. This keeps the earlier decision that weights are fixed and tuned against Reference Loops, while giving the user Trail Router's immediate, tangible control.
 
 The Request's settings (Distance, Activity, Leans, Heading, start) are remembered and restored next time.
