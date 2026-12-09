@@ -17,7 +17,7 @@ jobs:
       run:
         shell: powershell
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Make the machine clean
         # GitHub's Windows machines come with PostgreSQL; a newcomer's doesn't. Taken off, so setup.ps1
