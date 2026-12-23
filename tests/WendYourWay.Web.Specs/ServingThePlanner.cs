@@ -46,12 +46,13 @@ public class ServingThePlanner
         Assert.That(urls!.Split(';').Select(u => IPAddress.Parse(new Uri(u).Host)), Has.All.Matches<IPAddress>(a => a is not null && IPAddress.IsLoopback(a)));
     }
 
-    //  T022b: the Off-road networks as map tiles, for the part of the map in view.
+    //  T022b: the Off-road networks as map tiles, for the part of the map in view. The tile is open
+    //  Atlantic, which the integration specs that share cutthrough_test never fill (T205).
     [Test]
     public async Task Then_it_serves_the_Off_road_networks_as_tiles()
     {
         using var client = _app.CreateClient();
-        using var response = await client.GetAsync(new Uri("/tiles/offroad/14/8184/5443", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/tiles/offroad/14/7000/5000", UriKind.Relative));
         Assert.That((response.StatusCode, response.Content.Headers.ContentType?.MediaType, await response.Content.ReadAsStringAsync()),
             Is.EqualTo((HttpStatusCode.OK, "application/json", "{\"lines\":[]}")));
     }
