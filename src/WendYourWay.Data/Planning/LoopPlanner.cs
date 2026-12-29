@@ -313,12 +313,17 @@ public sealed class LoopPlanner(INetworkSlices slices, MapGeometry geometry, Sco
 
             var line = new List<LatLon>();
             var ways = new List<long>();
+            // Which of the Traversals on the map each point was traced from, as the map's own line says (T212): none for
+            // the GPX between runs, so the customers-only stripes are worked out on this line, not the map's.
+            var of = new List<int>();
+            var drawn = 0;
             void Follow(int first, int last)
             {
                 for (var i = first; i <= last; i++)
                 {
                     line.Add(gpx.Points[i]);
                     ways.Add(0);
+                    of.Add(-1);
                 }
             }
             var along = new double[gpx.Grid.Count];
@@ -328,15 +333,18 @@ public sealed class LoopPlanner(INetworkSlices slices, MapGeometry geometry, Sco
             {
                 var joins = Reaching(gpx.Grid, slice.Node(StartOf(run[0])), at);
                 Follow(at, joins);
-                var (runLine, runWays) = await planner.Geometry.TraceWithWaysAsync([.. Corners.OnTheMap(slice, run)], cancellationToken);
+                (SegmentKey, bool)[] onTheMap = [.. Corners.OnTheMap(slice, run)];
+                var (runLine, runWays, runOf) = await planner.Geometry.TraceAlongAsync(onTheMap, cancellationToken);
                 line.AddRange(runLine);
                 ways.AddRange(runWays.Count == runLine.Count ? runWays : runLine.Select(_ => 0L));
+                of.AddRange(runOf.Count == runLine.Count ? runOf.Select(o => o + drawn) : runLine.Select(_ => -1));
+                drawn += onTheMap.Length;
                 var gone = along[joins] + (RunAtLeast * LengthOf(run));
                 var from = Array.FindIndex(along, joins, m => m >= gone);
                 at = Reaching(gpx.Grid, slice.Node(EndOf(run[^1])), from < 0 ? along.Length - 1 : from);
             }
             Follow(at, gpx.Points.Count - 1);
-            return traced with { Line = line, Ways = ways, Start = gpx.Points[0] };
+            return traced with { Line = line, Ways = ways, Start = gpx.Points[0], CustomersOnly = CustomersOnlyOn(slice, loop, of) };
         }
 
         private int StartOf(Traversal t) => t.Forward ? slice.Segments[t.Segment].From : slice.Segments[t.Segment].To;
