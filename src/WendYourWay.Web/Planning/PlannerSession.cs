@@ -329,10 +329,10 @@ internal sealed class PlannerSession(
     internal Task FinishPlaceChosenAsync(FoundPlace place) => FinishAtAsync(place.At, place.Name);
 
     // A finish clicked on the map or dragged: routes to it at once, its postcode in its box after.
-    private async Task FinishOnTheMapAsync(LatLon at)
+    private async Task FinishOnTheMapAsync(LatLon at, string? name = null)
     {
         var routes = FinishAtAsync(at, null);
-        _finishName = await PostcodeAtAsync(at);
+        _finishName = name ?? await PostcodeAtAsync(at);
         Changed?.Invoke();
         await routes;
         // Kept with its name, found after the routes were asked for.
@@ -890,7 +890,15 @@ internal sealed class PlannerSession(
     /// floating panel just says 'No Loops yet' ... can the location search box update to show the
     /// clicked postcode?", user, 2026-11-03).
     /// </summary>
-    internal async Task StartChosenOnMapAsync(LatLon start)
+    internal Task StartChosenOnMapAsync(LatLon start) => ChosenOnMapAsync(start, null);
+
+    /// <summary>
+    /// A place marked on the map clicked (T209, #213): a car park from All car parks, a café or toilets. The start,
+    /// or the finish as a map click would be, named after it rather than the postcode near it.
+    /// </summary>
+    internal Task StartChosenAtPlaceAsync(PlaceOnMap place) => ChosenOnMapAsync(place.At, place.Name);
+
+    private async Task ChosenOnMapAsync(LatLon start, string? name)
     {
         // With the Outings open a click sets no start: there are no Loops to find there (user,
         // 2026-11-09: "the orange dot which is a bit useless here"); nor with the Saved Routes open
@@ -899,13 +907,13 @@ internal sealed class PlannerSession(
         // The Finish last clicked into, a click is the finish (T093).
         if (_fillFinish)
         {
-            await FinishOnTheMapAsync(start);
+            await FinishOnTheMapAsync(start, name);
             return;
         }
         await ChooseStartAsync(start);
         // Not waited for: the click is done, and the Loops come as they're found.
         _ = GoAsync();
-        _startName = await PostcodeAtAsync(start);
+        _startName = name ?? await PostcodeAtAsync(start);
         Changed?.Invoke();
         Amend();
     }

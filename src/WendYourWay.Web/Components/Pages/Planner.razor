@@ -18,7 +18,7 @@
 
 <div class="planner" data-tour="@Session.Tour?.Here">
     <JobUnderWayLine />
-    <MapView @ref="_map" Centre="Settings.Home" OnClick="Session.StartChosenOnMapAsync" OnPageKey="Session.PageAsync" OnStartClicked="Session.StartClickedAsync" OnViewChanged="Session.ViewChangedAsync" OnRouteDragged="Session.NudgeAsync" OnAvoid="Session.NudgeAsync" OnStopRemoved="Session.NudgeAsync" OnAvoidRemoved="Session.NudgeAsync" OnInclude="Session.NudgeAsync" OnUndoKey="Session.UndoAsync" OnRedoKey="Session.RedoAsync" OnBlock="Session.BlockAsync" OnUnblock="Session.UnblockAsync" OnStartDragged="Session.StartDraggedAsync" OnFinishDragged="Session.FinishDraggedAsync" OnFinishRemoved="Session.FinishAtStartAsync" />
+    <MapView @ref="_map" Centre="Settings.Home" OnClick="Session.StartChosenOnMapAsync" OnPlaceClicked="Session.StartChosenAtPlaceAsync" OnPageKey="Session.PageAsync" OnStartClicked="Session.StartClickedAsync" OnViewChanged="Session.ViewChangedAsync" OnRouteDragged="Session.NudgeAsync" OnAvoid="Session.NudgeAsync" OnStopRemoved="Session.NudgeAsync" OnAvoidRemoved="Session.NudgeAsync" OnInclude="Session.NudgeAsync" OnUndoKey="Session.UndoAsync" OnRedoKey="Session.RedoAsync" OnBlock="Session.BlockAsync" OnUnblock="Session.UnblockAsync" OnStartDragged="Session.StartDraggedAsync" OnFinishDragged="Session.FinishDraggedAsync" OnFinishRemoved="Session.FinishAtStartAsync" />
     <SidePanel @ref="_side" OnOpen="Session.PanelOpenedAsync" OnTour="TakeTourAsync">
         <Request>
             <NoMapYet />
@@ -97,7 +97,7 @@
                     <div class="starts">
                         @if (starts.Count == 0)
                         {
-                            <p class="none">@(Session.Zoom < StartsAround.CarParkZoom ? "Zoom in to see car parks." : "No car parks beside paths in view.")</p>
+                            <p class="none">@(Session.Zoom < StartsAround.CarParkZoom ? "Zoom in to see car parks." : "No car parks beside paths in view. Turn on All car parks in the map's layers for the rest, from zoom 14.")</p>
                         }
                         @foreach (var found in starts)
                         {

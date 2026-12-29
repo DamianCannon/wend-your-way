@@ -34,6 +34,16 @@ builder.Services.AddSingleton(services => PlannerSettings.From(services.GetRequi
 static string ConnectionString(IConfiguration configuration) =>
     PlannerSettings.IsPractice(configuration) ? PracticeMap.ConnectionStringOf(OwnDatabase(configuration)) : OwnDatabase(configuration);
 static string OwnDatabase(IConfiguration configuration) => configuration.GetConnectionString("WendYourWay") ?? Database.DefaultConnectionString;
+
+// Says the most an overlay's endpoint shows in one view (T209, #213), so the map can say "zoom in to see them all"
+// when it has that many, rather than leave the edges of a crowded view looking empty.
+static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> SaysTheMostInView(int most) =>
+    (context, next) =>
+    {
+        context.HttpContext.Response.Headers["X-Most-In-View"] = most.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return next(context);
+    };
+
 // The API keys (T169), in the user's own database whichever map is open: the practice one is emptied each time.
 builder.Services.AddSingleton(services => new WendYourWay.Web.Planning.MapKeys(
     new WendYourWay.Web.Planning.DatabaseKeyStore(new ApiKeys(Database.CreateDataSource(OwnDatabase(services.GetRequiredService<IConfiguration>())))),
@@ -140,7 +150,8 @@ app.MapGet("/amenities", async (double south, double west, double north, double 
     south >= north || west >= east || north - south > 0.5 || east - west > 1
         ? Results.BadRequest()
         : Results.Json((await amenities.InViewAsync(new MapBounds(south, west, north, east), cancellationToken))
-            .Select(a => new { kind = a.Kind == AmenityKind.Cafe ? "cafe" : "toilets", a.Name, lat = a.At.Latitude, lon = a.At.Longitude })));
+            .Select(a => new { kind = a.Kind == AmenityKind.Cafe ? "cafe" : "toilets", a.Name, lat = a.At.Latitude, lon = a.At.Longitude })))
+    .AddEndpointFilter(SaysTheMostInView(PostgisAmenities.MostInView));
 
 // The nature reserves in view (T207, #211), for the overlay that shows them from zoom 11: a view no bigger
 // than a wide screen's at zoom 11 (2° by 1°, about 140 km by 110 km), so a crafted request can't read the
@@ -149,7 +160,8 @@ app.MapGet("/nature-reserves", async (double south, double west, double north, d
     south >= north || west >= east || north - south > 1 || east - west > 2
         ? Results.BadRequest()
         : Results.Json((await reserves.InViewAsync(new MapBounds(south, west, north, east), cancellationToken))
-            .Select(r => new { r.Name, hectares = Math.Round(r.AreaHa, 1), outline = System.Text.Json.Nodes.JsonNode.Parse(r.Outline) })));
+            .Select(r => new { r.Name, hectares = Math.Round(r.AreaHa, 1), outline = System.Text.Json.Nodes.JsonNode.Parse(r.Outline) })))
+    .AddEndpointFilter(SaysTheMostInView(PostgisNatureReserves.MostInView));
 
 // Every open-air car park in view (T208, #212), Trailhead or not, for the overlay that shows them from zoom 14: a
 // view no bigger than a very wide screen's there (0.5° by 0.25°), so a crafted request can't read the country.
@@ -157,7 +169,8 @@ app.MapGet("/all-car-parks", async (double south, double west, double north, dou
     south >= north || west >= east || north - south > 0.25 || east - west > 0.5
         ? Results.BadRequest()
         : Results.Json((await carParks.InViewAsync(new MapBounds(south, west, north, east), cancellationToken))
-            .Select(c => new { c.Name, lat = Math.Round(c.At.Latitude, 6), lon = Math.Round(c.At.Longitude, 6) })));
+            .Select(c => new { c.Name, lat = Math.Round(c.At.Latitude, 6), lon = Math.Round(c.At.Longitude, 6) })))
+    .AddEndpointFilter(SaysTheMostInView(PostgisAllCarParks.MostInView));
 
 // The short gaps in OSM in view (T185, #189), for the overlay that shows them from zoom 14: a view no wider
 // than zoom 12's, so a crafted request can't read a county. Joined or possible, its length, its ends, and the
@@ -170,7 +183,8 @@ app.MapGet("/gaps-in-osm", async (double south, double west, double north, doubl
             {
                 kind = g.Kind == WendYourWay.Core.Network.MapGapKind.Joined ? "joined" : "possible", lengthM = Math.Round(g.LengthM, 1),
                 from = new[] { g.From.Latitude, g.From.Longitude }, to = new[] { g.To.Latitude, g.To.Longitude }, pathWay = g.PathWay, ontoWay = g.OntoWay
-            })));
+            })))
+    .AddEndpointFilter(SaysTheMostInView(PostgisGapsInOsm.MostInView));
 
 // The signed routes under the pointer (T176), for the card shown while Signed trails is on: no
 // further than 200 m (PostgisSignedRoutes clamps it), so a crafted request can't read a county.

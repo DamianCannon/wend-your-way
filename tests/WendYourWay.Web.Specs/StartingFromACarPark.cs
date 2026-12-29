@@ -261,6 +261,18 @@ public class StartingFromACarPark : PlannerPageSpecs
         });
     }
 
+    //  T209 (#213): none beside paths in view, it says where the others are (T208's All car parks).
+    [Test]
+    public void With_none_beside_paths_in_view_it_says_where_the_others_are()
+    {
+        _carParks.Answer = new([], []);
+        var screen = Open(KenwoodHouse);
+        ViewTheMap(screen, Richmond);
+        screen.WaitForState(() => screen.FindAll(".starts .none").Count == 1, Settling);
+        Assert.That(screen.Find(".starts .none").TextContent.Trim(),
+            Is.EqualTo("No car parks beside paths in view. Turn on All car parks in the map's layers for the rest, from zoom 14."));
+    }
+
     [Test]
     public void A_new_Distance_ranks_the_car_parks_around_here_again()
     {

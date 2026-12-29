@@ -5,7 +5,7 @@
 @inject MapTiles Tiles
 
 <div class="map" @ref="_element"></div>
-<MapKey Shown="_keyShown" Waiting="_keyWaiting" Failed="_keyFailed" Activity="_activity" Collapsed="_keyCollapsed" OnCollapsedChanged="CollapseKeyAsync" />
+<MapKey Shown="_keyShown" Waiting="_keyWaiting" Failed="_keyFailed" Crowded="_keyCrowded" Activity="_activity" Collapsed="_keyCollapsed" OnCollapsedChanged="CollapseKeyAsync" />
 
 @code {
     /// <summary>Where the map opens; central London when not given.</summary>
@@ -140,6 +140,12 @@
     [JSInvokable]
     public Task MapClicked(double latitude, double longitude) => OnClick.InvokeAsync(new LatLon(latitude, longitude));
 
+    /// <summary>A place marked on the map clicked (T209): a car park from All car parks, a café or toilets, named.</summary>
+    [Parameter] public EventCallback<PlaceOnMap> OnPlaceClicked { get; set; }
+
+    [JSInvokable]
+    public Task PlaceClicked(double latitude, double longitude, string name) => OnPlaceClicked.InvokeAsync(new PlaceOnMap(new LatLon(latitude, longitude), name));
+
     /// <summary>The route was dragged (T076): grabbed at one place, dropped at another.</summary>
     [Parameter] public EventCallback<ViaNudge> OnRouteDragged { get; set; }
 
@@ -201,6 +207,7 @@
     private IReadOnlyCollection<string> _keyShown = [];
     private IReadOnlyCollection<string> _keyWaiting = [];
     private IReadOnlyCollection<string> _keyFailed = [];
+    private IReadOnlyCollection<string> _keyCrowded = [];
     private bool _keyCollapsed;
 
     /// <summary>
@@ -208,9 +215,9 @@
     /// but not drawn at this zoom (T180); those that couldn't be loaded (T186); and whether the key was left collapsed.
     /// </summary>
     [JSInvokable]
-    public void KeyShown(string[] shown, string[] waiting, string[] failed, bool collapsed)
+    public void KeyShown(string[] shown, string[] waiting, string[] failed, bool collapsed, string[]? crowded = null)
     {
-        (_keyShown, _keyWaiting, _keyFailed, _keyCollapsed) = (shown, waiting, failed, collapsed);
+        (_keyShown, _keyWaiting, _keyFailed, _keyCollapsed, _keyCrowded) = (shown, waiting, failed, collapsed, crowded ?? []);
         StateHasChanged();
     }
 

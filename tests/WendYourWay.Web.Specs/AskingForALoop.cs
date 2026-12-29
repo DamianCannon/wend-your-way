@@ -66,6 +66,19 @@ public class AskingForALoop : PlannerPageSpecs
         screen.WaitForAssertion(() => Assert.That(_map.Invocations["showStart"][^1].Arguments[0], Is.EqualTo(ParliamentHill)));
     }
 
+    //  T209 (#213): a place marked on the map (a car park from All car parks, a café, toilets) clicked is the start,
+    //  named after it, not after the postcode near it.
+    [Test]
+    public void Clicking_a_place_marked_on_the_map_chooses_the_start_named_after_it()
+    {
+        _places.Nearest = BoxHillPostcode;
+        var screen = Open(KenwoodHouse);
+        ClickAPlace(screen, ParliamentHill, "Village Hall Car Park");
+        screen.WaitForAssertion(() => Assert.That((StartText(screen), _map.Invocations["showStart"][^1].Arguments[0]),
+            Is.EqualTo(("Village Hall Car Park", (object)ParliamentHill))));
+        Assert.That(_planner.Asked.Select(a => a.Start), Does.Contain(ParliamentHill));
+    }
+
     [Test]
     public void Go_asks_for_a_Loop_of_the_Distance_from_the_start()
     {

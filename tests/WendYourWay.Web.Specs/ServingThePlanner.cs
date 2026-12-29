@@ -119,6 +119,20 @@ public class ServingThePlanner
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
+    //  T209 (#213): each overlay read from the app says the most it shows in a view, so the map can say "zoom in to
+    //  see them all" when it has that many. Open Atlantic, as above.
+    [TestCase("/amenities", "500")]
+    [TestCase("/nature-reserves", "300")]
+    [TestCase("/all-car-parks", "1500")]
+    [TestCase("/gaps-in-osm", "1000")]
+    public async Task Then_an_overlay_says_the_most_it_shows_in_a_view(string path, string most)
+    {
+        using var client = _app.CreateClient();
+        using var response = await client.GetAsync(new Uri(path + "?south=49&west=-27.9&north=49.1&east=-27.7", UriKind.Relative));
+        Assert.That((response.StatusCode, response.Headers.TryGetValues("X-Most-In-View", out var said) ? said.Single() : null),
+            Is.EqualTo((HttpStatusCode.OK, most)));
+    }
+
     //  T185: the gaps in OSM in view, for the overlay that shows them from zoom 14.
     [Test]
     public async Task Then_it_serves_the_gaps_in_OSM_in_view()

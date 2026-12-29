@@ -65,6 +65,10 @@ public abstract class PlannerPageSpecs
     //  What the Start box shows (T093): where the start is.
     private protected static string? StartText(IRenderedComponent<Planner> screen) => screen.Find(".start-search input").GetAttribute("value");
 
+    //  A place marked on the map clicked (T209): a car park from All car parks, a café, toilets.
+    private protected static void ClickAPlace(IRenderedComponent<Planner> screen, LatLon at, string name) =>
+        screen.InvokeAsync(() => screen.FindComponent<MapView>().Instance.PlaceClicked(at.Latitude, at.Longitude, name)).GetAwaiter().GetResult();
+
     private protected static void ClickTheMap(IRenderedComponent<Planner> screen, LatLon at) =>
         screen.InvokeAsync(() => screen.FindComponent<MapView>().Instance.MapClicked(at.Latitude, at.Longitude)).GetAwaiter().GetResult();
 

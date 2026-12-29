@@ -77,6 +77,19 @@ const answered = response => {
     if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
     return response.json();
 };
+// The overlays showing only the most the app gives for one view (T209, #213), said in the key ("zoom in to see
+// them all") so the edges of a crowded view aren't taken for having none.
+let crowdedOverlays = new Set();
+const crowded = (layer, atMost) => {
+    if (atMost === crowdedOverlays.has(layer)) return;
+    if (atMost) crowdedOverlays.add(layer); else crowdedOverlays.delete(layer);
+    reportKey();
+};
+// An overlay's answer from the app: what's in view, and whether it's as many as the app gives for one view.
+const answeredInView = response => answered(response).then(found => {
+    const most = Number(response.headers.get("X-Most-In-View"));
+    return { found, atMost: most > 0 && found.length >= most };
+});
 
 // Whether a layer of tiles loaded (T186): not, if it was asked for tiles and none came, only errors. A group
 // of them (Signed trails' several), not if any of its own didn't.
@@ -123,21 +136,26 @@ function cafesAndToilets() {
     let reading = 0;
     layer.refresh = () => {
         const run = ++reading;
-        if (!map.hasLayer(layer) || map.getZoom() < amenitiesFromZoom) { layer.clearLayers(); return; }
+        if (!map.hasLayer(layer) || map.getZoom() < amenitiesFromZoom) { layer.clearLayers(); crowded(layer, false); return; }
         const b = map.getBounds();
         fetch(`amenities?south=${b.getSouth()}&west=${b.getWest()}&north=${b.getNorth()}&east=${b.getEast()}`, { signal: inTime() })
-            .then(answered)
-            .then(found => {
+            .then(answeredInView)
+            .then(({ found, atMost }) => {
                 if (run !== reading) return;
                 loaded(layer, true);
+                crowded(layer, atMost);
                 layer.clearLayers();
                 for (const a of found) {
                     const icon = L.divIcon({
                         className: `amenity-marker ${a.kind}`, iconSize: [20, 20],
                         html: a.kind === "cafe" ? `<span>${cup}</span>` : "<span>WC</span>"
                     });
+                    // Its name from OSM, which anyone may edit: escaped, as a tooltip is HTML (T209). Clicked, it's the
+                    // start (or the finish), named after it.
+                    const name = a.name ?? (a.kind === "cafe" ? "Café" : "Toilets");
                     L.marker([a.lat, a.lon], { icon, keyboard: false })
-                        .bindTooltip(a.name ?? (a.kind === "cafe" ? "Café" : "Toilets"), { direction: "top", offset: [0, -10] })
+                        .bindTooltip(escapeHtml(name), { direction: "top", offset: [0, -10] })
+                        .on("click", () => owner.invokeMethodAsync("PlaceClicked", a.lat, a.lon, name))
                         .addTo(layer);
                 }
             })
@@ -160,20 +178,21 @@ function natureReserves() {
     let reading = 0;
     layer.refresh = () => {
         const run = ++reading;
-        if (!map.hasLayer(layer) || map.getZoom() < reservesFromZoom) { layer.clearLayers(); return; }
+        if (!map.hasLayer(layer) || map.getZoom() < reservesFromZoom) { layer.clearLayers(); crowded(layer, false); return; }
         const b = map.getBounds();
         fetch(`nature-reserves?south=${b.getSouth()}&west=${b.getWest()}&north=${b.getNorth()}&east=${b.getEast()}`, { signal: inTime() })
-            .then(answered)
-            .then(found => {
+            .then(answeredInView)
+            .then(({ found, atMost }) => {
                 if (run !== reading) return;
                 loaded(layer, true);
+                crowded(layer, atMost);
                 layer.clearLayers();
                 // Biggest first, so a small reserve inside a big one is drawn over it and can be pointed at.
                 for (const r of found) {
                     L.geoJSON(r.outline, {
                         pane: "reserves",
                         style: { color: reserveEdge, weight: 1.5, fillColor: reserveFill, fillOpacity: 0.18 }
-                    }).bindTooltip(`${r.name ?? "Nature reserve, unnamed"} · ${hectares(r.hectares)}`, { sticky: true })
+                    }).bindTooltip(`${r.name ? escapeHtml(r.name) : "Nature reserve, unnamed"} · ${hectares(r.hectares)}`, { sticky: true })
                         .addTo(layer);
                 }
             })
@@ -190,23 +209,25 @@ const allCarParksFromZoom = 14;
 
 function allCarParks() {
     const layer = L.layerGroup();
-    const escape = text => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
     const icon = L.divIcon({ className: "any-car-park-marker", iconSize: [14, 14], html: "<span>P</span>" });
     let reading = 0;
     layer.refresh = () => {
         const run = ++reading;
-        if (!map.hasLayer(layer) || map.getZoom() < allCarParksFromZoom) { layer.clearLayers(); return; }
+        if (!map.hasLayer(layer) || map.getZoom() < allCarParksFromZoom) { layer.clearLayers(); crowded(layer, false); return; }
         const b = map.getBounds();
         fetch(`all-car-parks?south=${b.getSouth()}&west=${b.getWest()}&north=${b.getNorth()}&east=${b.getEast()}`, { signal: inTime() })
-            .then(answered)
-            .then(found => {
+            .then(answeredInView)
+            .then(({ found, atMost }) => {
                 if (run !== reading) return;
                 loaded(layer, true);
+                crowded(layer, atMost);
                 layer.clearLayers();
                 for (const c of found) {
+                    // Clicked, it's the start (or the finish), named after the car park (T209).
+                    const name = c.name ?? "Car park";
                     L.marker([c.lat, c.lon], { icon, keyboard: false, zIndexOffset: -300 })
-                        .bindTooltip(c.name ? escape(c.name) : "Car park", { direction: "top", offset: [0, -7] })
-                        .on("click", () => owner.invokeMethodAsync("MapClicked", c.lat, c.lon))
+                        .bindTooltip(escapeHtml(name), { direction: "top", offset: [0, -7] })
+                        .on("click", () => owner.invokeMethodAsync("PlaceClicked", c.lat, c.lon, name))
                         .addTo(layer);
                 }
             })
@@ -246,13 +267,14 @@ function gapsInOsm() {
     };
     layer.refresh = () => {
         const run = ++reading;
-        if (!map.hasLayer(layer) || map.getZoom() < gapsFromZoom) { layer.clearLayers(); return; }
+        if (!map.hasLayer(layer) || map.getZoom() < gapsFromZoom) { layer.clearLayers(); crowded(layer, false); return; }
         const b = map.getBounds();
         fetch(`gaps-in-osm?south=${b.getSouth()}&west=${b.getWest()}&north=${b.getNorth()}&east=${b.getEast()}`, { signal: inTime() })
-            .then(answered)
-            .then(found => {
+            .then(answeredInView)
+            .then(({ found, atMost }) => {
                 if (run !== reading) return;
                 loaded(layer, true);
+                crowded(layer, atMost);
                 layer.clearLayers();
                 for (const gap of found) {
                     const joined = gap.kind === "joined";
@@ -636,9 +658,10 @@ function reportKey() {
         const from = name => typeof keyedFrom[name] === "function" ? keyedFrom[name]() : keyedFrom[name] ?? 0;
         const waiting = shown.filter(name => map.getZoom() < from(name));
         const failed = shown.filter(name => failedOverlays.has(keyedOverlays[name]));
+        const crowdedNow = shown.filter(name => crowdedOverlays.has(keyedOverlays[name]));
         let collapsed = false;
         try { collapsed = localStorage.getItem(keyCollapsedKey) === "true"; } catch { /* open */ }
-        owner.invokeMethodAsync("KeyShown", shown, waiting, failed, collapsed);
+        owner.invokeMethodAsync("KeyShown", shown, waiting, failed, collapsed, crowdedNow);
     });
 }
 
@@ -673,6 +696,7 @@ export function dispose() {
     keyedOverlays = {};
     keyedFrom = {};
     failedOverlays = new Set();
+    crowdedOverlays = new Set();
     fittingUntil = 0;
 }
 const fitting = () => { fittingUntil = Date.now() + 1000; };
@@ -791,7 +815,7 @@ export function create(element, tiles, centre, dotNet) {
     map.on("overlayadd", e => { if (!switching) rememberOverlay(e.name, true); });
     map.on("overlayremove", e => { if (!switching) rememberOverlay(e.name, false); });
     // Turned off, an overlay that couldn't load is asked again when next turned on (T186): not said till then.
-    map.on("overlayremove", e => failedOverlays.delete(e.layer));
+    map.on("overlayremove", e => { failedOverlays.delete(e.layer); crowdedOverlays.delete(e.layer); });
     map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     owner = dotNet;
     keyedOverlays = overlays;
@@ -887,7 +911,7 @@ export function showStarts(starts, chosen) {
     starts.forEach((start, i) => {
         const icon = L.divIcon({ className: "trailhead-marker" + (i === chosen ? " chosen" : ""), html: "<span>P</span>", iconSize: [24, 24], iconAnchor: [12, 12] });
         L.marker(point(start.at), { icon, keyboard: false, title: start.label, zIndexOffset: i === chosen ? 500 : 0 })
-            .bindTooltip(start.label, { direction: "top", offset: [0, -12] })
+            .bindTooltip(escapeHtml(start.label), { direction: "top", offset: [0, -12] })
             .on("click", () => owner.invokeMethodAsync("StartClicked", i))
             .addTo(startsLayer);
     });

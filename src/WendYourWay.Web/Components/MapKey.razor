@@ -16,7 +16,7 @@
             @foreach (var section in _sections)
             {
                 // Zoomed out, nothing was asked for: so "zoom in" before "couldn't load" (T186).
-                var note = Waiting.Contains(section.Shows) ? ZoomIn : Failed.Contains(section.Shows) ? NotLoaded : null;
+                var note = Waiting.Contains(section.Shows) ? ZoomIn : Failed.Contains(section.Shows) ? NotLoaded : Crowded.Contains(section.Shows) ? OnlyTheMost : null;
                 @if (section.Entries.Count > 1)
                 {
                     <h3>@section.Title@if (note is not null) {<span class="waiting"> · @note</span>}</h3>
@@ -95,6 +95,14 @@
     private const string ZoomIn = "zoom in to see";
 
     private const string NotLoaded = "couldn't load just now";
+
+    /// <summary>
+    /// What's switched on but showing only the most in view (T209, #213): a crowded view of a city holds more. Said, so
+    /// the edges of the view aren't taken for having none.
+    /// </summary>
+    [Parameter] public IReadOnlyCollection<string> Crowded { get; set; } = [];
+
+    private const string OnlyTheMost = "zoom in to see them all";
 
     /// <summary>Whether only its heading shows.</summary>
     [Parameter] public bool Collapsed { get; set; }

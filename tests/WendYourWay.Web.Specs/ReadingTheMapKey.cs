@@ -48,6 +48,10 @@ public class ReadingTheMapKey
     private void OnButNotLoaded(string[] shown, string[] failed) =>
         _view.InvokeAsync(() => _view.Instance.KeyShown(shown, [], failed, false));
 
+    // On, but showing only the most in view (T209): a crowded view of a city holds more.
+    private void OnButOnlyTheMost(string[] shown, string[] crowded) =>
+        _view.InvokeAsync(() => _view.Instance.KeyShown(shown, [], [], false, crowded));
+
     private string[] Entries() => _view.FindAll(".map-key li").Select(li => li.TextContent.Trim()).ToArray();
 
     [Test]
@@ -127,6 +131,22 @@ public class ReadingTheMapKey
     {
         OnButNotLoaded(["Open access land"], ["Open access land"]);
         Assert.That(Entries(), Is.EqualTo(new[] { "Open access land · couldn't load just now" }));
+    }
+
+    //  T209 (#213): an overlay showing only the most in view says so, so the edges of a crowded view aren't taken
+    //  for having none.
+    [Test]
+    public void An_overlay_showing_only_the_most_in_view_says_so()
+    {
+        OnButOnlyTheMost(["All car parks"], ["All car parks"]);
+        Assert.That(Entries(), Is.EqualTo(new[] { "All car parks · zoom in to see them all" }));
+    }
+
+    [Test]
+    public void A_crowded_overlay_s_heading_says_so()
+    {
+        OnButOnlyTheMost(["Cafés and toilets"], ["Cafés and toilets"]);
+        Assert.That(_view.Find(".map-key h3").TextContent, Is.EqualTo("Cafés and toilets · zoom in to see them all"));
     }
 
     [Test]

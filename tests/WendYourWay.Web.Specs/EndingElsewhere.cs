@@ -82,6 +82,18 @@ public class EndingElsewhere : PlannerPageSpecs
             Is.EqualTo(((object)PembrokeLodge, "Chosen on the map")));
     }
 
+    //  T209 (#213): ending elsewhere, a place marked on the map clicked is the finish, named after it.
+    [Test]
+    public void Ending_elsewhere_a_place_clicked_is_the_finish_named_after_it()
+    {
+        _places.Nearest = BoxHillPostcode;
+        var screen = Open(KenwoodHouse);
+        EndElsewhere(screen);
+        ClickAPlace(screen, PembrokeLodge, "Pembroke Café");
+        screen.WaitForAssertion(() => Assert.That((_planner.RoutesAsked.Single().Finish, FinishText(screen), StartText(screen)),
+            Is.EqualTo((PembrokeLodge, "Pembroke Café", "Home"))));
+    }
+
     //  The box a map click fills is marked, and nothing more said (T094): the Start's, till the Finish's is clicked into.
     [Test]
     public void The_box_a_map_click_fills_is_marked()
