@@ -184,6 +184,11 @@ public class ReadingTheMapKey
     public void Nature_reserves_are_keyed() =>
         Assert.That(KeyFor("Nature reserves"), Is.EqualTo(new[] { "Nature reserves" }));
 
+    //  T208 (#212): every open-air car park, a small grey P.
+    [Test]
+    public void All_car_parks_are_keyed() =>
+        Assert.That(KeyFor("All car parks"), Is.EqualTo(new[] { "All car parks" }));
+
     //  T188 (#192): one Hotspots overlay, whose marks are the Activity chosen's, keyed by its name.
     [TestCase(Activity.Run, "Run hotspots")]
     [TestCase(Activity.GravelRide, "Gravel hotspots")]

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  T208 all car parks fixture, near Oakham (the features are invented; only the place is real), with no paths or
+  green areas, so none is a Trailhead: a named car park drawn as an area (300), an unnamed open-air one as a
+  point (400), and those the layer leaves out: customers-only (401), multi-storey (402), street-side bays (403),
+  private (405), and one far away in the Highlands (404). osm2pgsql needs all nodes before all ways, each sorted
+  by ID. 0.001° of latitude here is about 111 m; 0.001° of longitude about 67 m.
+-->
+<osm version="0.6" generator="hand">
+  <!-- 300's corners. -->
+  <node id="1" lat="52.6750" lon="-0.7050"/>
+  <node id="2" lat="52.6750" lon="-0.7040"/>
+  <node id="3" lat="52.6756" lon="-0.7040"/>
+  <node id="4" lat="52.6756" lon="-0.7050"/>
+  <node id="400" lat="52.6700" lon="-0.7000">
+    <tag k="amenity" v="parking"/>
+    <tag k="parking" v="surface"/>
+  </node>
+  <node id="401" lat="52.6710" lon="-0.7010">
+    <tag k="amenity" v="parking"/>
+    <tag k="access" v="customers"/>
+    <tag k="name" v="Shop Customers Only"/>
+  </node>
+  <node id="402" lat="52.6720" lon="-0.7020">
+    <tag k="amenity" v="parking"/>
+    <tag k="parking" v="multi-storey"/>
+    <tag k="name" v="Multi-storey"/>
+  </node>
+  <node id="403" lat="52.6730" lon="-0.7030">
+    <tag k="amenity" v="parking"/>
+    <tag k="parking" v="street_side"/>
+    <tag k="name" v="Street-side Bays"/>
+  </node>
+  <node id="404" lat="57.5000" lon="-4.5000">
+    <tag k="amenity" v="parking"/>
+    <tag k="name" v="Far Away Car Park"/>
+  </node>
+  <node id="405" lat="52.6740" lon="-0.7040">
+    <tag k="amenity" v="parking"/>
+    <tag k="access" v="private"/>
+    <tag k="name" v="Private Car Park"/>
+  </node>
+  <way id="300">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
+    <tag k="amenity" v="parking"/>
+    <tag k="name" v="Village Hall Car Park"/>
+  </way>
+</osm>

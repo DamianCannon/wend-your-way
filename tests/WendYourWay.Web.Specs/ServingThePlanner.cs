@@ -98,6 +98,27 @@ public class ServingThePlanner
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
+    //  T208 (#212): every open-air car park in view, for the overlay that shows them from zoom 14, as big as a very
+    //  wide screen sees there. The view is open Atlantic, which the integration specs that share cutthrough_test never fill.
+    [Test]
+    public async Task Then_it_serves_all_the_car_parks_in_view()
+    {
+        using var client = _app.CreateClient();
+        using var response = await client.GetAsync(new Uri("/all-car-parks?south=49&west=-27.9&north=49.2&east=-27.5", UriKind.Relative));
+        Assert.That((response.StatusCode, response.Content.Headers.ContentType?.MediaType, await response.Content.ReadAsStringAsync()),
+            Is.EqualTo((HttpStatusCode.OK, "application/json", "[]")));
+    }
+
+    [TestCase("south=51.465&west=-0.32&north=51.425&east=-0.23", Description = "south of north")]
+    [TestCase("south=51&west=-1&north=51.2&east=-0.4", Description = "wider than a very wide screen at zoom 14")]
+    [TestCase("south=51&west=-1&north=51.3&east=-0.8", Description = "taller than a very tall screen at zoom 14")]
+    public async Task Then_a_view_of_all_car_parks_that_s_wrong_or_too_large_is_refused(string query)
+    {
+        using var client = _app.CreateClient();
+        using var response = await client.GetAsync(new Uri("/all-car-parks?" + query, UriKind.Relative));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
     //  T185: the gaps in OSM in view, for the overlay that shows them from zoom 14.
     [Test]
     public async Task Then_it_serves_the_gaps_in_OSM_in_view()

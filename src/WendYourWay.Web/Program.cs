@@ -55,6 +55,7 @@ builder.Services.AddSingleton<OffRoadTiles>();
 builder.Services.AddSingleton<ICarParks, PostgisCarParks>();
 builder.Services.AddSingleton<IAmenities, PostgisAmenities>();
 builder.Services.AddSingleton<INatureReserves, PostgisNatureReserves>();
+builder.Services.AddSingleton<IAllCarParks, PostgisAllCarParks>();
 builder.Services.AddSingleton<IGapsInOsm, PostgisGapsInOsm>();
 builder.Services.AddSingleton<ISignedRoutes, PostgisSignedRoutes>();
 builder.Services.AddSingleton<IGravelHotspots, PostgisGravelHotspots>();
@@ -149,6 +150,14 @@ app.MapGet("/nature-reserves", async (double south, double west, double north, d
         ? Results.BadRequest()
         : Results.Json((await reserves.InViewAsync(new MapBounds(south, west, north, east), cancellationToken))
             .Select(r => new { r.Name, hectares = Math.Round(r.AreaHa, 1), outline = System.Text.Json.Nodes.JsonNode.Parse(r.Outline) })));
+
+// Every open-air car park in view (T208, #212), Trailhead or not, for the overlay that shows them from zoom 14: a
+// view no bigger than a very wide screen's there (0.5° by 0.25°), so a crafted request can't read the country.
+app.MapGet("/all-car-parks", async (double south, double west, double north, double east, IAllCarParks carParks, CancellationToken cancellationToken) =>
+    south >= north || west >= east || north - south > 0.25 || east - west > 0.5
+        ? Results.BadRequest()
+        : Results.Json((await carParks.InViewAsync(new MapBounds(south, west, north, east), cancellationToken))
+            .Select(c => new { c.Name, lat = Math.Round(c.At.Latitude, 6), lon = Math.Round(c.At.Longitude, 6) })));
 
 // The short gaps in OSM in view (T185, #189), for the overlay that shows them from zoom 14: a view no wider
 // than zoom 12's, so a crafted request can't read a county. Joined or possible, its length, its ends, and the

@@ -32,8 +32,7 @@ public static class TrailheadsPhase
                   from osm.points p where p.tags->>'amenity' = 'parking'
             ), open_to_all as (
                 select * from parks
-                 where coalesce(tags->>'access', '') not in ('private', 'customers', 'permit', 'no', 'residents', 'delivery', 'destination')
-                   and coalesce(tags->>'parking', '') not in ('multi-storey', 'underground', 'rooftop', 'garage', 'garages', 'carports', 'sheds', 'lane')
+                 where {CarParkRules.OpenToAll}
             ), beside_green as (
                 -- Beside a large green area, so not a shop's or an office's (2026-10-28).
                 select * from open_to_all o

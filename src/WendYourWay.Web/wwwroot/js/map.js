@@ -182,6 +182,39 @@ function natureReserves() {
     return layer;
 }
 
+// All car parks (T208, #212): an overlay, off at first and remembered, of every open-air car park OSM maps in view
+// from zoom 14, Trailhead or not, read as the map stops moving: a small grey P, under the Car parks layer's own
+// markers. Pointing at one names it; a click sets the start there, as a click on the map does.
+const allCarParksName = "All car parks";
+const allCarParksFromZoom = 14;
+
+function allCarParks() {
+    const layer = L.layerGroup();
+    const escape = text => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    const icon = L.divIcon({ className: "any-car-park-marker", iconSize: [14, 14], html: "<span>P</span>" });
+    let reading = 0;
+    layer.refresh = () => {
+        const run = ++reading;
+        if (!map.hasLayer(layer) || map.getZoom() < allCarParksFromZoom) { layer.clearLayers(); return; }
+        const b = map.getBounds();
+        fetch(`all-car-parks?south=${b.getSouth()}&west=${b.getWest()}&north=${b.getNorth()}&east=${b.getEast()}`, { signal: inTime() })
+            .then(answered)
+            .then(found => {
+                if (run !== reading) return;
+                loaded(layer, true);
+                layer.clearLayers();
+                for (const c of found) {
+                    L.marker([c.lat, c.lon], { icon, keyboard: false, zIndexOffset: -300 })
+                        .bindTooltip(c.name ? escape(c.name) : "Car park", { direction: "top", offset: [0, -7] })
+                        .on("click", () => owner.invokeMethodAsync("MapClicked", c.lat, c.lon))
+                        .addTo(layer);
+                }
+            })
+            .catch(() => { if (run === reading) loaded(layer, false); });
+    };
+    return layer;
+}
+
 // Gaps in OSM (T185, #189): an overlay, off at first and remembered, of the short gaps the build found in
 // view from zoom 14 (a path's dead end stopping short of another way, nothing mapped across), read as the
 // map stops moving. Under 5 m, the yellow dot of a gap a Loop crosses; 5 m to 15 m, grey; each with a dashed
@@ -692,6 +725,9 @@ export function create(element, tiles, centre, dotNet) {
     // The car parks around here (T070): on, as they always were, until turned off.
     carParks = L.layerGroup();
     if (rememberedOverlay(carParksName, true)) carParks.addTo(map);
+    // Every open-air car park (T208), off until turned on, remembered.
+    const anyCarParks = allCarParks();
+    if (rememberedOverlay(allCarParksName)) anyCarParks.addTo(map);
     // The overlays from tiles elsewhere (T166: Signed trails), off until turned on, remembered.
     const tiledOverlays = {};
     for (const overlay of tiles.overlays ?? []) {
@@ -726,8 +762,8 @@ export function create(element, tiles, centre, dotNet) {
         if (rememberedOverlay(overlay.name)) turnOn(layer);
         vectorOverlays[overlay.name] = layer;
     }
-    const readForTheView = [amenities, gaps, reserves, ...Object.values(areaOverlays)];
-    const overlays = { [offRoadName]: offRoad, ...tiledOverlays, ...areaOverlays, ...vectorOverlays, [reservesName]: reserves, [amenitiesName]: amenities, [gapsName]: gaps, [hotspotsName]: hotspotMarks, [carParksName]: carParks };
+    const readForTheView = [amenities, gaps, reserves, anyCarParks, ...Object.values(areaOverlays)];
+    const overlays = { [offRoadName]: offRoad, ...tiledOverlays, ...areaOverlays, ...vectorOverlays, [reservesName]: reserves, [amenitiesName]: amenities, [gapsName]: gaps, [hotspotsName]: hotspotMarks, [carParksName]: carParks, [allCarParksName]: anyCarParks };
     let offered = [];
     const switcher = L.control.layers(names.length > 1 ? layers : {}, {}, { position: "topright" }).addTo(map);
     // The overlays offered for the grid the map is on (T168): on Britain's, none cut on the web grid,
@@ -759,7 +795,7 @@ export function create(element, tiles, centre, dotNet) {
     map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     owner = dotNet;
     keyedOverlays = overlays;
-    keyedFrom = { [reservesName]: reservesFromZoom, [amenitiesName]: amenitiesFromZoom, [gapsName]: gapsFromZoom, [carParksName]: 11 };
+    keyedFrom = { [reservesName]: reservesFromZoom, [amenitiesName]: amenitiesFromZoom, [gapsName]: gapsFromZoom, [carParksName]: 11, [allCarParksName]: allCarParksFromZoom };
     for (const overlay of tiles.vectors ?? []) keyedFrom[overlay.name] = overlay.fromZoom;
     // An area overlay's zoom depends on where the view is (T170: Wales's from 12): asked each time.
     for (const [name, layer] of Object.entries(areaOverlays)) keyedFrom[name] = layer.fromZoomHere;
