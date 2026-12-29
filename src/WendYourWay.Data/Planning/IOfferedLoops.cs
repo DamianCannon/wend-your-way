@@ -60,4 +60,11 @@ public interface IOfferedLoops : IReadOnlyList<PlannedLoop>
     /// offered if there's no better way; null if it isn't one of these.
     /// </summary>
     Task<IOfferedLoops?> WendItAsync(PlannedLoop planned, CancellationToken cancellationToken = default) => Task.FromResult<IOfferedLoops?>(null);
+
+    /// <summary>
+    /// The other way round (T211, #215): <paramref name="planned"/>, one of these or a Loop nudged from one, run the
+    /// opposite way, everything that depends on its direction worked out again; a route to a finish from its finish back
+    /// to its start. Turned round again, the route it was. Nudgeable and savable as a Loop offered is; null if it isn't one.
+    /// </summary>
+    Task<PlannedLoop?> OtherWayRoundAsync(PlannedLoop planned, CancellationToken cancellationToken = default) => Task.FromResult<PlannedLoop?>(null);
 }

@@ -53,10 +53,11 @@ public class PagingThroughLoops : PlannerPageSpecs
     }
 
     //  T164 (#168; user: "move the Explain? button after the save icon"): after the bookmark; QR, GPX and TCX under the bar (T198).
+    //  The other way round after it (T211).
     [Test]
     public void Explain_comes_after_the_bookmark() =>
         Assert.That(OfferThree().FindAll(".pager .bar button").Select(b => b.ClassName!.Split(" ")[0]).SkipWhile(c => c != "route"),
-            Is.EqualTo(new[] { "route", "save", "explain", "expand" }));
+            Is.EqualTo(new[] { "route", "save", "explain", "turn-round", "expand" }));
 
     //  T198 (#202; user: "push the download buttons (all three) to the second line so that they are grouped separately"):
     //  under the bar, after Undo and Redo.

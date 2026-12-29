@@ -290,12 +290,14 @@ button:disabled, button[aria-disabled="true"]:not(.preparing) { opacity: 0.5; cu
 .pager .undo:hover:not(:disabled), .pager .redo:hover:not(:disabled) { background: var(--paper-edge); }
 .pager .nudge-note { margin: 0 0 6px; font-size: 0.85rem; color: var(--ink-soft); }
 /* Save the route (T080): a bookmark on the bar; its name asked for under it */
-.pager .save {
+/* The other way round (T211), after Explain?: a plain icon button, as the bookmark is. */
+.pager .save, .pager .turn-round {
     display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 5px;
     border: 0; border-radius: 6px; background: transparent; color: var(--ink); cursor: pointer;
 }
-.pager .save svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-.pager .save:hover, .pager .save[aria-expanded="true"] { background: var(--paper-edge); }
+.pager .save svg, .pager .turn-round svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.pager .turn-round svg { stroke-linecap: round; }
+.pager .save:hover, .pager .save[aria-expanded="true"], .pager .turn-round:hover { background: var(--paper-edge); }
 .pager form.saving { display: flex; gap: 6px; margin-bottom: 8px; }
 .pager .save-name { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--paper-edge); border-radius: 6px; font: inherit; }
 /* Saved Routes (T080): newest first, each opened, renamed or deleted in place */

@@ -36,6 +36,21 @@ internal sealed class Leaning
 
     /// <summary>The Loops Wend It! was asked of.</summary>
     public List<PlannedLoop> Wended { get; } = [];
+
+    /// <summary>The routes turned round (T211), of which Loop.</summary>
+    public List<PlannedLoop> TurnedRound { get; } = [];
+
+    private readonly Dictionary<PlannedLoop, PlannedLoop> _otherWay = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>A route the other way round (T211): its line reversed, starting at its end; turned round again, the one it was.</summary>
+    public PlannedLoop OtherWayRound(PlannedLoop planned)
+    {
+        TurnedRound.Add(planned);
+        if (_otherWay.TryGetValue(planned, out var was)) return was;
+        var turned = planned with { Line = [.. planned.Line.Reverse()], Start = planned.Line[^1] };
+        (_otherWay[planned], _otherWay[turned]) = (turned, planned);
+        return turned;
+    }
 }
 
 /// <summary>A stand-in for the Loops a planner offers, re-ranked and searched as <paramref name="leaning"/> says.</summary>
@@ -92,6 +107,9 @@ internal sealed class FakeOffer(IReadOnlyList<PlannedLoop> loops, Leaning? leani
         _leaning.Wended.Add(planned);
         return Task.FromResult<IOfferedLoops?>(new FakeOffer(_leaning.WendIt?.Invoke(planned) ?? [], _leaning));
     }
+
+    public Task<PlannedLoop?> OtherWayRoundAsync(PlannedLoop planned, CancellationToken cancellationToken = default) =>
+        Task.FromResult<PlannedLoop?>(_leaning.OtherWayRound(planned));
 
     public IEnumerator<PlannedLoop> GetEnumerator() => loops.GetEnumerator();
 

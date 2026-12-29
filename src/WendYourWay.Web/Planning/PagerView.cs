@@ -24,6 +24,9 @@ public sealed record PagerView(
     /// <summary>Whether the route shown may be wended (T194): one shown alone, not a variation already.</summary>
     public bool CanWendIt { get; init; }
 
+    /// <summary>Whether the route shown can be run the other way round (T211): any the planner has behind it.</summary>
+    public bool CanTurnRound { get; init; }
+
     /// <summary>Whether Wend It! is finding the variations (T194).</summary>
     public bool Wending { get; init; }
 

@@ -285,12 +285,21 @@ public sealed class LoopPlanner(INetworkSlices slices, MapGeometry geometry, Sco
         // start as well as its end (found 2026-11-08: a closed route's line went round twice).
         private const double RunAtLeast = 0.8;
 
+        // An imported route's GPX and gaps the other way round (T211): its points from its end back to its start.
+        private GpxPoints? GpxBackwards => _gpxBackwards ??= Gpx is { } gpx ? new GpxPoints([.. gpx.Points.Reverse()], [.. gpx.Grid.Reverse()]) : null;
+
+        private GpxPoints? _gpxBackwards;
+
+        private IReadOnlyList<RouteGap> GapsBackwards => _gapsBackwards ??= [.. Gaps.Reverse().Select(g => g with { Line = [.. g.Line.Reverse()] })];
+
+        private IReadOnlyList<RouteGap>? _gapsBackwards;
+
         // A Loop for the map: an imported route's along the GPX where the match doesn't cover it,
-        // starting where the GPX does; its gaps with it.
-        private async Task<PlannedLoop> TracedAsync(Loop loop, CancellationToken cancellationToken)
+        // starting where the GPX does; its gaps with it. Turned round (T211), along the GPX from its end.
+        private async Task<PlannedLoop> TracedAsync(Loop loop, bool backwards, CancellationToken cancellationToken)
         {
-            var traced = await planner.ForTheMapAsync(slice, loop, cancellationToken) with { Gaps = Gaps };
-            if (Gpx is not { } gpx || loop.Traversals.Count == 0) return traced;
+            var traced = await planner.ForTheMapAsync(slice, loop, cancellationToken) with { Gaps = backwards ? GapsBackwards : Gaps };
+            if ((backwards ? GpxBackwards : Gpx) is not { } gpx || loop.Traversals.Count == 0) return traced;
 
             // The Loop in runs of Traversals that join up: a gap lies between two.
             var runs = new List<List<Traversal>>();
@@ -362,6 +371,12 @@ public sealed class LoopPlanner(INetworkSlices slices, MapGeometry geometry, Sco
         // Wend It!'s variations, and every nudge of one (T201, #205): the planner's own routes, on the map all the way, never
         // drawn along an imported route's GPX nor with its gaps.
         private readonly ConcurrentDictionary<PlannedLoop, byte> _ownWay = new(ReferenceEqualityComparer.Instance);
+
+        // Each route turned round (T211, #215), and every nudge of one: an imported route's traced along its GPX backwards.
+        private readonly ConcurrentDictionary<PlannedLoop, byte> _backwards = new(ReferenceEqualityComparer.Instance);
+
+        // Each route turned round and the route it was, both ways: turned round again, a route is the one it was.
+        private readonly ConcurrentDictionary<PlannedLoop, PlannedLoop> _otherWay = new(ReferenceEqualityComparer.Instance);
         private readonly HashSet<Leans> _searched = request is null ? [] : [request.Leans];
         private FoundLoops? _found = found;
 
@@ -430,7 +445,7 @@ public sealed class LoopPlanner(INetworkSlices slices, MapGeometry geometry, Sco
         /// <summary>An imported route offered alone (T083): nothing to re-rank or search for.</summary>
         public async Task<IOfferedLoops> ImportedAsync(Loop loop, CancellationToken cancellationToken)
         {
-            var traced = await TracedAsync(loop, cancellationToken);
+            var traced = await TracedAsync(loop, backwards: false, cancellationToken);
             _behind.TryAdd(traced, (loop, []));
             return new Offered(this, [traced], alone: true);
         }
@@ -500,10 +515,12 @@ public sealed class LoopPlanner(INetworkSlices slices, MapGeometry geometry, Sco
             }
             if (nudged is null) return null;
             var ownWay = _ownWay.ContainsKey(planned);
-            var traced = ownWay ? await planner.ForTheMapAsync(slice, nudged, cancellationToken) : await TracedAsync(nudged, cancellationToken);
+            var backwards = _backwards.ContainsKey(planned);
+            var traced = ownWay ? await planner.ForTheMapAsync(slice, nudged, cancellationToken) : await TracedAsync(nudged, backwards, cancellationToken);
             traced = traced with { Avoids = avoided.Count == 0 ? [] : await planner.Geometry.ToLatLonAsync([.. avoided.Select(MiddleOf)], cancellationToken) };
             _behind[traced] = (nudged, avoided);
             if (ownWay) _ownWay.TryAdd(traced, 0);
+            if (backwards) _backwards.TryAdd(traced, 0);
             // An imported route asked for no length: no window to be outside.
             if (request is null) return new NudgedLoop(traced, 0);
             var km = LengthOf(nudged.Traversals) / 1000;
@@ -525,6 +542,27 @@ public sealed class LoopPlanner(INetworkSlices slices, MapGeometry geometry, Sco
                 wended.Add(traced);
             }
             return new Offered(this, wended, alone: true);
+        }
+
+        /// <summary>
+        /// The other way round (T211): its Loop turned round and traced again, so its line, stops, climbing, profile, notes
+        /// and the rest are the new way's; an imported route's along its GPX from the end. Its Avoids, and what it gained
+        /// as a variation, kept; turned round again, the route it was.
+        /// </summary>
+        public async Task<PlannedLoop?> OtherWayRoundAsync(PlannedLoop planned, CancellationToken cancellationToken)
+        {
+            if (_otherWay.TryGetValue(planned, out var was)) return was;
+            if (!_behind.TryGetValue(planned, out var behind)) return null;
+            var turned = OtherWayRound.Of(slice, behind.Loop);
+            var ownWay = _ownWay.ContainsKey(planned);
+            var backwards = !_backwards.ContainsKey(planned);
+            var traced = ownWay ? await planner.ForTheMapAsync(slice, turned, cancellationToken) : await TracedAsync(turned, backwards, cancellationToken);
+            traced = traced with { Avoids = planned.Avoids, Wended = planned.Wended, InAnotherDirection = planned.InAnotherDirection };
+            _behind[traced] = (turned, behind.Avoided);
+            if (ownWay) _ownWay.TryAdd(traced, 0);
+            if (backwards) _backwards.TryAdd(traced, 0);
+            _otherWay[traced] = planned;
+            return _otherWay.GetOrAdd(planned, traced);
         }
 
         public IReadOnlyList<(SegmentKey Key, bool Forward)>? TraversalsOf(PlannedLoop planned) =>
@@ -693,6 +731,9 @@ public sealed class LoopPlanner(INetworkSlices slices, MapGeometry geometry, Sco
         public IReadOnlyList<(SegmentKey Key, bool Forward)>? TraversalsOf(PlannedLoop planned) => found.TraversalsOf(planned);
 
         public Task<IOfferedLoops?> WendItAsync(PlannedLoop planned, CancellationToken cancellationToken = default) => found.WendItAsync(planned, cancellationToken);
+
+        public Task<PlannedLoop?> OtherWayRoundAsync(PlannedLoop planned, CancellationToken cancellationToken = default) =>
+            found.OtherWayRoundAsync(planned, cancellationToken);
 
         public RouteScore? ScoreOf(PlannedLoop planned) => found.ScoreOf(planned);
 

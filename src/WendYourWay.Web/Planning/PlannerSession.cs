@@ -790,6 +790,79 @@ internal sealed class PlannerSession(
         Changed?.Invoke();
     }
 
+    private bool _turning;
+
+    /// <summary>Whether the route shown can be run the other way round (T211): any route the planner has behind it.</summary>
+    internal bool CanTurnRound => !_outingShown && Shown is not null && (_offered is not null || _reopening is not null);
+
+    /// <summary>
+    /// The other way round (T211, #215; user: "I'd like to be able to reverse a route direction from the default when I
+    /// want to run the other way round"): the route shown run the opposite way, in its place, a step of the history as a
+    /// Nudge is. A route to a finish (user: "Swap start and Finish too"): every one offered, from the finish back to the
+    /// start, as the boxes then say; their names and pins swapped; nothing found again, unlike Swap (T094).
+    /// </summary>
+    internal async Task OtherWayRoundAsync()
+    {
+        if (_turning || !CanTurnRound) return;
+        if (await NudgeableAsync() is not { } offered) return;
+        _turning = true;
+        try
+        {
+            var toAFinish = _endElsewhere && _finish is not null;
+            var turned = new List<PlannedLoop>(_loops.Count);
+            for (var i = 0; i < _loops.Count; i++)
+            {
+                if (!toAFinish && i != _current)
+                {
+                    turned.Add(_loops[i]);
+                    continue;
+                }
+                PlannedLoop? round;
+                try
+                {
+                    round = await offered.OtherWayRoundAsync(_loops[i]);
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    Log.PlanningFailed(_logger, e);
+                    round = null;
+                }
+                if (round is null)
+                {
+                    _nudgeNote = "Couldn't turn it round. The app's log says why.";
+                    Changed?.Invoke();
+                    return;
+                }
+                // Turned round, a route keeps the name it was saved or opened by, as a nudged one does (T112).
+                _savedNames.Carry(_loops[i], round);
+                turned.Add(round);
+            }
+            _loops = [.. turned];
+            _nudgeNote = null;
+            if (toAFinish && _start is { } start && _finish is { } finish)
+            {
+                // Each box the other's words as they're shown: Home, a car park's or place's name, a postcode.
+                var (startName, finishName) = (StartLabel, FinishLabel);
+                var wasChosen = _chosen is not null;
+                (_start, _chosen, _finish) = (finish, null, start);
+                (_startName, _finishName) = (finishName, startName);
+                if (wasChosen) await MarkStartsAsync();
+                await _map.ShowStartAsync(finish);
+                await _map.ShowFinishAsync(start);
+            }
+            Changed?.Invoke();
+            await _map.ShowLoopAsync(_loops[_current], fit: false);
+            await ShowNotesAsync(_loops[_current]);
+            Take(_history.CurrentRequest!.Value);
+            if (toAFinish) await KeepSettingsAsync();
+        }
+        finally
+        {
+            _turning = false;
+        }
+        Changed?.Invoke();
+    }
+
     /// <summary>
     /// The Segment of the Loop shown at <paramref name="at"/> Blocked (T082): no Loop uses it from now
     /// on, and the Loop shown goes round it at once, as an Avoid.
@@ -1227,7 +1300,7 @@ internal sealed class PlannerSession(
     internal PagerView Pager => new(_loops, _current, _activity, _offered?.ShortestM, _finding, _progress, _searching, _nothingFound, _problem,
         _phoneAsked, _phone, _routeHidden, CanUndo, CanRedo, _nudgeNote, SuggestedName,
         // The car park started from, named on the card opened (T061).
-        _chosen is { } chosen && _start == chosen.At ? chosen.Name : null) { Explaining = _explaining, CanWendIt = CanWendIt, Wending = _wending };
+        _chosen is { } chosen && _start == chosen.At ? chosen.Name : null) { Explaining = _explaining, CanWendIt = CanWendIt, Wending = _wending, CanTurnRound = CanTurnRound };
 
     /// <summary>The Loop shown as a GPX file, its turns as waypoints, named as it's exported (T100, T112).</summary>
     internal async Task<GpxFile?> GpxAsync() => Shown is { } shown ? Kept(LoopGpx.Of(shown, await TurnsOfAsync(shown), ExportName, _activity)) : null;
