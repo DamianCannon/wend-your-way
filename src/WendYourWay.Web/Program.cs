@@ -54,6 +54,7 @@ builder.Services.AddSingleton<ILastRequest, PostgisLastRequest>();
 builder.Services.AddSingleton<OffRoadTiles>();
 builder.Services.AddSingleton<ICarParks, PostgisCarParks>();
 builder.Services.AddSingleton<IAmenities, PostgisAmenities>();
+builder.Services.AddSingleton<INatureReserves, PostgisNatureReserves>();
 builder.Services.AddSingleton<IGapsInOsm, PostgisGapsInOsm>();
 builder.Services.AddSingleton<ISignedRoutes, PostgisSignedRoutes>();
 builder.Services.AddSingleton<IGravelHotspots, PostgisGravelHotspots>();
@@ -139,6 +140,15 @@ app.MapGet("/amenities", async (double south, double west, double north, double 
         ? Results.BadRequest()
         : Results.Json((await amenities.InViewAsync(new MapBounds(south, west, north, east), cancellationToken))
             .Select(a => new { kind = a.Kind == AmenityKind.Cafe ? "cafe" : "toilets", a.Name, lat = a.At.Latitude, lon = a.At.Longitude })));
+
+// The nature reserves in view (T207, #211), for the overlay that shows them from zoom 11: a view no bigger
+// than a wide screen's at zoom 11 (2° by 1°, about 140 km by 110 km), so a crafted request can't read the
+// country. Each with its name, size and outline.
+app.MapGet("/nature-reserves", async (double south, double west, double north, double east, INatureReserves reserves, CancellationToken cancellationToken) =>
+    south >= north || west >= east || north - south > 1 || east - west > 2
+        ? Results.BadRequest()
+        : Results.Json((await reserves.InViewAsync(new MapBounds(south, west, north, east), cancellationToken))
+            .Select(r => new { r.Name, hectares = Math.Round(r.AreaHa, 1), outline = System.Text.Json.Nodes.JsonNode.Parse(r.Outline) })));
 
 // The short gaps in OSM in view (T185, #189), for the overlay that shows them from zoom 14: a view no wider
 // than zoom 12's, so a crafted request can't read a county. Joined or possible, its length, its ends, and the

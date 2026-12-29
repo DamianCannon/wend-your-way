@@ -50,7 +50,14 @@ local area_kinds = {
 local areas = osm2pgsql.define_area_table('areas', {
     { column = 'tags', type = 'jsonb', not_null = true },
     { column = 'geom', type = 'multipolygon', projection = 4326, not_null = true },
-}, { schema = 'osm' })
+}, { schema = 'osm',
+    -- Every area by where it is, as osm2pgsql would; the nature reserves on their own too, for their overlay
+    -- (T207), as a view of a city holds hundreds of thousands of areas and a few hundred reserves. Also made
+    -- on a map imported before, by migration 0057.
+    indexes = {
+        { column = 'geom', method = 'gist' },
+        { column = 'geom', method = 'gist', where = "tags->>'leisure' = 'nature_reserve'" },
+    } })
 
 local function is_kept_area(tags)
     for key, values in pairs(area_kinds) do

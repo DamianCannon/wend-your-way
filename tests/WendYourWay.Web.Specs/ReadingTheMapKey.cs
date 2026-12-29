@@ -179,6 +179,11 @@ public class ReadingTheMapKey
         Assert.That(new[] { "Open access land", "OS paths", "Hotspots", "Cafés and toilets" }.SelectMany(KeyFor),
             Is.EqualTo(new[] { "Open access land", "OS paths", "Run hotspots", "Café", "Toilets" }));
 
+    //  T207 (#211): the nature reserves, a green wash.
+    [Test]
+    public void Nature_reserves_are_keyed() =>
+        Assert.That(KeyFor("Nature reserves"), Is.EqualTo(new[] { "Nature reserves" }));
+
     //  T188 (#192): one Hotspots overlay, whose marks are the Activity chosen's, keyed by its name.
     [TestCase(Activity.Run, "Run hotspots")]
     [TestCase(Activity.GravelRide, "Gravel hotspots")]

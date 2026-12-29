@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  T207 nature reserves fixture, near Oakham (the features are invented; only the place is real): a named
+  nature reserve (200) and an unnamed one (201), a park that isn't a reserve (202), and a reserve far
+  away in the Highlands (203), out of the view the specs ask for. osm2pgsql needs all nodes before all
+  ways, each sorted by ID. 0.001° of latitude here is about 111 m; 0.001° of longitude about 67 m.
+-->
+<osm version="0.6" generator="hand">
+  <!-- 200: 0.004° by 0.006°, about 445 m by 405 m, so about 18 ha. -->
+  <node id="1" lat="52.6800" lon="-0.7000"/>
+  <node id="2" lat="52.6800" lon="-0.6940"/>
+  <node id="3" lat="52.6840" lon="-0.6940"/>
+  <node id="4" lat="52.6840" lon="-0.7000"/>
+  <!-- 201: a small one. -->
+  <node id="5" lat="52.6700" lon="-0.7000"/>
+  <node id="6" lat="52.6700" lon="-0.6980"/>
+  <node id="7" lat="52.6710" lon="-0.6980"/>
+  <node id="8" lat="52.6710" lon="-0.7000"/>
+  <!-- 202: a park. -->
+  <node id="9" lat="52.6750" lon="-0.7100"/>
+  <node id="10" lat="52.6750" lon="-0.7080"/>
+  <node id="11" lat="52.6760" lon="-0.7080"/>
+  <node id="12" lat="52.6760" lon="-0.7100"/>
+  <!-- 203: far away. -->
+  <node id="13" lat="57.5000" lon="-4.5000"/>
+  <node id="14" lat="57.5000" lon="-4.4900"/>
+  <node id="15" lat="57.5100" lon="-4.4900"/>
+  <node id="16" lat="57.5100" lon="-4.5000"/>
+  <way id="200">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
+    <tag k="leisure" v="nature_reserve"/>
+    <tag k="name" v="Hambleton Wood Reserve"/>
+  </way>
+  <way id="201">
+    <nd ref="5"/><nd ref="6"/><nd ref="7"/><nd ref="8"/><nd ref="5"/>
+    <tag k="leisure" v="nature_reserve"/>
+  </way>
+  <way id="202">
+    <nd ref="9"/><nd ref="10"/><nd ref="11"/><nd ref="12"/><nd ref="9"/>
+    <tag k="leisure" v="park"/>
+    <tag k="name" v="Not A Reserve Park"/>
+  </way>
+  <way id="203">
+    <nd ref="13"/><nd ref="14"/><nd ref="15"/><nd ref="16"/><nd ref="13"/>
+    <tag k="leisure" v="nature_reserve"/>
+    <tag k="name" v="Far Away Reserve"/>
+  </way>
+</osm>

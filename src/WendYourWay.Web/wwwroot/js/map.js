@@ -146,6 +146,42 @@ function cafesAndToilets() {
     return layer;
 }
 
+// Nature reserves (T207, #211): an overlay, off at first and remembered, of the reserves OSM maps in view from
+// zoom 11, read from the map data as the map stops moving: a green wash, edged, in a pane under the access land
+// and the Loop. Pointing at one names it and says its size; a click goes on to the map, to start there.
+const reservesName = "Nature reserves";
+const reservesFromZoom = 11;
+const reserveFill = colour("--nature-reserve", "#4c9a2a");
+const reserveEdge = colour("--nature-reserve-edge", "#2f6b1a");
+const hectares = ha => ha >= 100 ? `${Math.round(ha).toLocaleString("en-GB")} ha` : `${ha.toLocaleString("en-GB", { maximumFractionDigits: 1 })} ha`;
+
+function natureReserves() {
+    const layer = L.layerGroup();
+    let reading = 0;
+    layer.refresh = () => {
+        const run = ++reading;
+        if (!map.hasLayer(layer) || map.getZoom() < reservesFromZoom) { layer.clearLayers(); return; }
+        const b = map.getBounds();
+        fetch(`nature-reserves?south=${b.getSouth()}&west=${b.getWest()}&north=${b.getNorth()}&east=${b.getEast()}`, { signal: inTime() })
+            .then(answered)
+            .then(found => {
+                if (run !== reading) return;
+                loaded(layer, true);
+                layer.clearLayers();
+                // Biggest first, so a small reserve inside a big one is drawn over it and can be pointed at.
+                for (const r of found) {
+                    L.geoJSON(r.outline, {
+                        pane: "reserves",
+                        style: { color: reserveEdge, weight: 1.5, fillColor: reserveFill, fillOpacity: 0.18 }
+                    }).bindTooltip(`${r.name ?? "Nature reserve, unnamed"} · ${hectares(r.hectares)}`, { sticky: true })
+                        .addTo(layer);
+                }
+            })
+            .catch(() => { if (run === reading) loaded(layer, false); });
+    };
+    return layer;
+}
+
 // Gaps in OSM (T185, #189): an overlay, off at first and remembered, of the short gaps the build found in
 // view from zoom 14 (a path's dead end stopping short of another way, nothing mapped across), read as the
 // map stops moving. Under 5 m, the yellow dot of a gap a Loop crosses; 5 m to 15 m, grey; each with a dashed
@@ -645,6 +681,10 @@ export function create(element, tiles, centre, dotNet) {
     if (rememberedOverlay(amenitiesName)) amenities.addTo(map);
     const gaps = gapsInOsm();
     if (rememberedOverlay(gapsName)) gaps.addTo(map);
+    // The nature reserves (T207), in a pane of their own under the access land, taking pointing for their names.
+    map.createPane("reserves").style.zIndex = 340;
+    const reserves = natureReserves();
+    if (rememberedOverlay(reservesName)) reserves.addTo(map);
     // The Hotspots (T188; Gravel hotspots, T072): on until turned off, the chosen Activity's, all of them at every
     // zoom. Its on or off kept as the Gravel hotspots' was, if it hasn't been kept since.
     const hotspotMarks = hotspotsLayer = hotspots();
@@ -686,8 +726,8 @@ export function create(element, tiles, centre, dotNet) {
         if (rememberedOverlay(overlay.name)) turnOn(layer);
         vectorOverlays[overlay.name] = layer;
     }
-    const readForTheView = [amenities, gaps, ...Object.values(areaOverlays)];
-    const overlays = { [offRoadName]: offRoad, ...tiledOverlays, ...areaOverlays, ...vectorOverlays, [amenitiesName]: amenities, [gapsName]: gaps, [hotspotsName]: hotspotMarks, [carParksName]: carParks };
+    const readForTheView = [amenities, gaps, reserves, ...Object.values(areaOverlays)];
+    const overlays = { [offRoadName]: offRoad, ...tiledOverlays, ...areaOverlays, ...vectorOverlays, [reservesName]: reserves, [amenitiesName]: amenities, [gapsName]: gaps, [hotspotsName]: hotspotMarks, [carParksName]: carParks };
     let offered = [];
     const switcher = L.control.layers(names.length > 1 ? layers : {}, {}, { position: "topright" }).addTo(map);
     // The overlays offered for the grid the map is on (T168): on Britain's, none cut on the web grid,
@@ -719,7 +759,7 @@ export function create(element, tiles, centre, dotNet) {
     map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     owner = dotNet;
     keyedOverlays = overlays;
-    keyedFrom = { [amenitiesName]: amenitiesFromZoom, [gapsName]: gapsFromZoom, [carParksName]: 11 };
+    keyedFrom = { [reservesName]: reservesFromZoom, [amenitiesName]: amenitiesFromZoom, [gapsName]: gapsFromZoom, [carParksName]: 11 };
     for (const overlay of tiles.vectors ?? []) keyedFrom[overlay.name] = overlay.fromZoom;
     // An area overlay's zoom depends on where the view is (T170: Wales's from 12): asked each time.
     for (const [name, layer] of Object.entries(areaOverlays)) keyedFrom[name] = layer.fromZoomHere;

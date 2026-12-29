@@ -76,6 +76,28 @@ public class ServingThePlanner
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
+    //  T207 (#211): the nature reserves in view, for the overlay that shows them from zoom 11, as wide as a wide
+    //  screen sees there. The view is open
+    //  Atlantic, which the integration specs that share cutthrough_test never fill.
+    [Test]
+    public async Task Then_it_serves_the_nature_reserves_in_view()
+    {
+        using var client = _app.CreateClient();
+        using var response = await client.GetAsync(new Uri("/nature-reserves?south=49&west=-27.9&north=49.9&east=-26", UriKind.Relative));
+        Assert.That((response.StatusCode, response.Content.Headers.ContentType?.MediaType, await response.Content.ReadAsStringAsync()),
+            Is.EqualTo((HttpStatusCode.OK, "application/json", "[]")));
+    }
+
+    [TestCase("south=51.465&west=-0.32&north=51.425&east=-0.23", Description = "south of north")]
+    [TestCase("south=51&west=-2.5&north=51.5&east=0", Description = "wider than a wide screen at zoom 11")]
+    [TestCase("south=51&west=-1&north=52.5&east=0", Description = "taller than a tall screen at zoom 11")]
+    public async Task Then_a_view_of_nature_reserves_that_s_wrong_or_too_large_is_refused(string query)
+    {
+        using var client = _app.CreateClient();
+        using var response = await client.GetAsync(new Uri("/nature-reserves?" + query, UriKind.Relative));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
     //  T185: the gaps in OSM in view, for the overlay that shows them from zoom 14.
     [Test]
     public async Task Then_it_serves_the_gaps_in_OSM_in_view()
