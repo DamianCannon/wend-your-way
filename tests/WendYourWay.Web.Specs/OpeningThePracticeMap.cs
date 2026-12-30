@@ -49,8 +49,8 @@ public class OpeningThePracticeMap
     {
         var screen = Open();
         screen.Find(".rail button[aria-label='Admin']").Click();
-        Assert.That((screen.Find(".panel .practice").TextContent.Contains("build your own region", StringComparison.Ordinal), screen.FindAll(".panel .admin").Count),
-            Is.EqualTo((true, 0)));
+        screen.WaitForAssertion(() => Assert.That((screen.Find(".panel .practice").TextContent.Contains("build your own region", StringComparison.Ordinal), screen.FindAll(".panel .admin").Count),
+            Is.EqualTo((true, 0))));
     }
 
     [Test]

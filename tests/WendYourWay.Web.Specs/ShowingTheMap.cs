@@ -37,6 +37,14 @@ public class ShowingTheMap
         return (MapTiles)_map.VerifyInvoke("create").Arguments[1]!;
     }
 
+    //  T210 (#214): the zooms the car parks are read from, the app's, told to the map for its key, not a second copy there.
+    [Test]
+    public void The_map_is_told_the_zooms_car_parks_show_from()
+    {
+        TilesFor("test-key");
+        Assert.That(_map.VerifyInvoke("create").Arguments[4], Is.EqualTo(new CarParkZooms(CarParks: 11, AllCarParks: 14)));
+    }
+
     [Test]
     public void The_first_map_is_Thunderforest_Outdoors_with_the_configured_key()
     {

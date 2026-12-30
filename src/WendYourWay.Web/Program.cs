@@ -147,9 +147,9 @@ app.MapGet("/tiles/offroad/{z:int}/{x:int}/{y:int}", async (int z, int x, int y,
 // The cafés and toilets in view (T067), for the overlay that shows them from zoom 13: a view no
 // wider than zoom 11's, so a mistaken or crafted request can't read a whole country.
 app.MapGet("/amenities", async (double south, double west, double north, double east, IAmenities amenities, CancellationToken cancellationToken) =>
-    south >= north || west >= east || north - south > 0.5 || east - west > 1
+    ViewNoBiggerThan(south, west, north, east, tallest: 0.5, widest: 1) is not { } view
         ? Results.BadRequest()
-        : Results.Json((await amenities.InViewAsync(new MapBounds(south, west, north, east), cancellationToken))
+        : Results.Json((await amenities.InViewAsync(view, cancellationToken))
             .Select(a => new { kind = a.Kind == AmenityKind.Cafe ? "cafe" : "toilets", a.Name, lat = a.At.Latitude, lon = a.At.Longitude })))
     .AddEndpointFilter(SaysTheMostInView(PostgisAmenities.MostInView));
 
@@ -157,18 +157,18 @@ app.MapGet("/amenities", async (double south, double west, double north, double 
 // than a wide screen's at zoom 11 (2° by 1°, about 140 km by 110 km), so a crafted request can't read the
 // country. Each with its name, size and outline.
 app.MapGet("/nature-reserves", async (double south, double west, double north, double east, INatureReserves reserves, CancellationToken cancellationToken) =>
-    south >= north || west >= east || north - south > 1 || east - west > 2
+    ViewNoBiggerThan(south, west, north, east, tallest: 1, widest: 2) is not { } view
         ? Results.BadRequest()
-        : Results.Json((await reserves.InViewAsync(new MapBounds(south, west, north, east), cancellationToken))
+        : Results.Json((await reserves.InViewAsync(view, cancellationToken))
             .Select(r => new { r.Name, hectares = Math.Round(r.AreaHa, 1), outline = System.Text.Json.Nodes.JsonNode.Parse(r.Outline) })))
     .AddEndpointFilter(SaysTheMostInView(PostgisNatureReserves.MostInView));
 
 // Every open-air car park in view (T208, #212), Trailhead or not, for the overlay that shows them from zoom 14: a
 // view no bigger than a very wide screen's there (0.5° by 0.25°), so a crafted request can't read the country.
 app.MapGet("/all-car-parks", async (double south, double west, double north, double east, IAllCarParks carParks, CancellationToken cancellationToken) =>
-    south >= north || west >= east || north - south > 0.25 || east - west > 0.5
+    ViewNoBiggerThan(south, west, north, east, tallest: 0.25, widest: 0.5) is not { } view
         ? Results.BadRequest()
-        : Results.Json((await carParks.InViewAsync(new MapBounds(south, west, north, east), cancellationToken))
+        : Results.Json((await carParks.InViewAsync(view, cancellationToken))
             .Select(c => new { c.Name, lat = Math.Round(c.At.Latitude, 6), lon = Math.Round(c.At.Longitude, 6) })))
     .AddEndpointFilter(SaysTheMostInView(PostgisAllCarParks.MostInView));
 
@@ -176,9 +176,9 @@ app.MapGet("/all-car-parks", async (double south, double west, double north, dou
 // than zoom 12's, so a crafted request can't read a county. Joined or possible, its length, its ends, and the
 // OSM ways either side, to look at in OpenStreetMap.
 app.MapGet("/gaps-in-osm", async (double south, double west, double north, double east, IGapsInOsm gaps, CancellationToken cancellationToken) =>
-    south >= north || west >= east || north - south > 0.25 || east - west > 0.5
+    ViewNoBiggerThan(south, west, north, east, tallest: 0.25, widest: 0.5) is not { } view
         ? Results.BadRequest()
-        : Results.Json((await gaps.InViewAsync(new MapBounds(south, west, north, east), cancellationToken))
+        : Results.Json((await gaps.InViewAsync(view, cancellationToken))
             .Select(g => new
             {
                 kind = g.Kind == WendYourWay.Core.Network.MapGapKind.Joined ? "joined" : "possible", lengthM = Math.Round(g.LengthM, 1),
@@ -212,6 +212,11 @@ app.Run();
 
 // OS Terrain 50's tiles for elevation profiles (T051): Terrain:Folder, or data/terrain50/asc in
 // the repository the app runs from; none if they aren't there.
+// A view asked for by an overlay (T210, #214: one check for each): its bounds, or none if it's back to front, not
+// numbers, or more degrees tall or wide than the overlay reads, so a crafted request can't read the country.
+static MapBounds? ViewNoBiggerThan(double south, double west, double north, double east, double tallest, double widest) =>
+    south < north && west < east && north - south <= tallest && east - west <= widest ? new MapBounds(south, west, north, east) : null;
+
 static TerrainGrid? Terrain(IConfiguration configuration, IHostEnvironment environment)
 {
     if (configuration["Terrain:Folder"] is { Length: > 0 } folder) return new TerrainGrid(folder);

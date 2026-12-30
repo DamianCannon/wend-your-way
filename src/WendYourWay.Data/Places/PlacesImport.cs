@@ -127,14 +127,13 @@ public static class PlacesImport
         }
 
         var areas = new List<(string Name, NodePoint At)>();
-        await using (var command = new NpgsqlCommand("""
+        await using (var command = new NpgsqlCommand($"""
             select a.tags->>'name', ST_X(p), ST_Y(p)
               from osm.areas a
              cross join lateral (select ST_Transform(a.geom, 27700) as g) t
              cross join lateral (select ST_PointOnSurface(t.g) as p) s
              where a.tags ? 'name'
-               and (a.tags->>'leisure' in ('park', 'common', 'nature_reserve') or a.tags->>'landuse' = 'forest'
-                    or a.tags->>'natural' in ('wood', 'heath'))
+               and {GreenAreaRules.Named}
                and ST_Area(t.g) >= @area
             """, connection, transaction) { CommandTimeout = 0 })
         {

@@ -102,8 +102,7 @@ public static class TrailheadsPhase
                        select a.tags->>'name'
                          from osm.areas a
                         where a.tags ? 'name'
-                          and (a.tags->>'leisure' in ('park', 'common', 'nature_reserve')
-                               or a.tags->>'landuse' = 'forest' or a.tags->>'natural' in ('wood', 'heath'))
+                          and {GreenAreaRules.Named}
                           and ST_DWithin(a.geom, ST_Transform(t.geom, 4326), 0.01)
                           and ST_DWithin(ST_Transform(a.geom, 27700), t.geom, 500)
                         order by ST_Distance(ST_Transform(a.geom, 27700), t.geom)

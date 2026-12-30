@@ -26,7 +26,7 @@
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/map.js");
             _self = DotNetObjectReference.Create(this);
-            await _module.InvokeVoidAsync("create", _element, Tiles, Centre, _self);
+            await _module.InvokeVoidAsync("create", _element, Tiles, Centre, _self, CarParkZooms.OfTheApp);
             _ready.SetResult();
         }
         catch (JSException e)

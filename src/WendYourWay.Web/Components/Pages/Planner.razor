@@ -97,7 +97,7 @@
                     <div class="starts">
                         @if (starts.Count == 0)
                         {
-                            <p class="none">@(Session.Zoom < StartsAround.CarParkZoom ? "Zoom in to see car parks." : "No car parks beside paths in view. Turn on All car parks in the map's layers for the rest, from zoom 14.")</p>
+                            <p class="none">@(Session.Zoom < StartsAround.CarParkZoom ? "Zoom in to see car parks." : $"No car parks beside paths in view. Turn on All car parks in the map's layers for the rest, from zoom {CarParkZooms.AllCarParksZoom}.")</p>
                         }
                         @foreach (var found in starts)
                         {

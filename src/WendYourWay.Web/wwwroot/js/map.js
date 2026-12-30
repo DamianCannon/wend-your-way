@@ -91,6 +91,30 @@ const answeredInView = response => answered(response).then(found => {
     return { found, atMost: most > 0 && found.length >= most };
 });
 
+// An overlay of what the app has in view (T210, one for each: cafés and toilets, Nature reserves, All car parks, Gaps in
+// OSM): from its zoom in, read from the app as the map stops moving, an answer to an older view dropped; said in the key
+// when it couldn't be read, or shows only the most the app gives for one view. Each draws what came its own way.
+function overlayInView(query, fromZoom, draw) {
+    const layer = L.layerGroup();
+    let reading = 0;
+    layer.refresh = () => {
+        const run = ++reading;
+        if (!map.hasLayer(layer) || map.getZoom() < fromZoom) { layer.clearLayers(); crowded(layer, false); return; }
+        const b = map.getBounds();
+        fetch(`${query}?south=${b.getSouth()}&west=${b.getWest()}&north=${b.getNorth()}&east=${b.getEast()}`, { signal: inTime() })
+            .then(answeredInView)
+            .then(({ found, atMost }) => {
+                if (run !== reading) return;
+                loaded(layer, true);
+                crowded(layer, atMost);
+                layer.clearLayers();
+                for (const item of found) draw(item, layer);
+            })
+            .catch(() => { if (run === reading) loaded(layer, false); });
+    };
+    return layer;
+}
+
 // Whether a layer of tiles loaded (T186): not, if it was asked for tiles and none came, only errors. A group
 // of them (Signed trails' several), not if any of its own didn't.
 function watchTiles(layer, tileLayers = [layer]) {
@@ -131,38 +155,19 @@ const amenitiesFromZoom = 13;
 const hotspotsName = "Hotspots";
 const cup = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M11 3v3"/></svg>';
 
-function cafesAndToilets() {
-    const layer = L.layerGroup();
-    let reading = 0;
-    layer.refresh = () => {
-        const run = ++reading;
-        if (!map.hasLayer(layer) || map.getZoom() < amenitiesFromZoom) { layer.clearLayers(); crowded(layer, false); return; }
-        const b = map.getBounds();
-        fetch(`amenities?south=${b.getSouth()}&west=${b.getWest()}&north=${b.getNorth()}&east=${b.getEast()}`, { signal: inTime() })
-            .then(answeredInView)
-            .then(({ found, atMost }) => {
-                if (run !== reading) return;
-                loaded(layer, true);
-                crowded(layer, atMost);
-                layer.clearLayers();
-                for (const a of found) {
-                    const icon = L.divIcon({
-                        className: `amenity-marker ${a.kind}`, iconSize: [20, 20],
-                        html: a.kind === "cafe" ? `<span>${cup}</span>` : "<span>WC</span>"
-                    });
-                    // Its name from OSM, which anyone may edit: escaped, as a tooltip is HTML (T209). Clicked, it's the
-                    // start (or the finish), named after it.
-                    const name = a.name ?? (a.kind === "cafe" ? "Café" : "Toilets");
-                    L.marker([a.lat, a.lon], { icon, keyboard: false })
-                        .bindTooltip(escapeHtml(name), { direction: "top", offset: [0, -10] })
-                        .on("click", () => owner.invokeMethodAsync("PlaceClicked", a.lat, a.lon, name))
-                        .addTo(layer);
-                }
-            })
-            .catch(() => { if (run === reading) loaded(layer, false); });
-    };
-    return layer;
-}
+const cafesAndToilets = () => overlayInView("amenities", amenitiesFromZoom, (a, layer) => {
+    const icon = L.divIcon({
+        className: `amenity-marker ${a.kind}`, iconSize: [20, 20],
+        html: a.kind === "cafe" ? `<span>${cup}</span>` : "<span>WC</span>"
+    });
+    // Its name from OSM, which anyone may edit: escaped, as a tooltip is HTML (T209). Clicked, it's the
+    // start (or the finish), named after it.
+    const name = a.name ?? (a.kind === "cafe" ? "Café" : "Toilets");
+    L.marker([a.lat, a.lon], { icon, keyboard: false })
+        .bindTooltip(escapeHtml(name), { direction: "top", offset: [0, -10] })
+        .on("click", () => owner.invokeMethodAsync("PlaceClicked", a.lat, a.lon, name))
+        .addTo(layer);
+});
 
 // Nature reserves (T207, #211): an overlay, off at first and remembered, of the reserves OSM maps in view from
 // zoom 11, read from the map data as the map stops moving: a green wash, edged, in a pane under the access land
@@ -173,67 +178,29 @@ const reserveFill = colour("--nature-reserve", "#4c9a2a");
 const reserveEdge = colour("--nature-reserve-edge", "#2f6b1a");
 const hectares = ha => ha >= 100 ? `${Math.round(ha).toLocaleString("en-GB")} ha` : `${ha.toLocaleString("en-GB", { maximumFractionDigits: 1 })} ha`;
 
-function natureReserves() {
-    const layer = L.layerGroup();
-    let reading = 0;
-    layer.refresh = () => {
-        const run = ++reading;
-        if (!map.hasLayer(layer) || map.getZoom() < reservesFromZoom) { layer.clearLayers(); crowded(layer, false); return; }
-        const b = map.getBounds();
-        fetch(`nature-reserves?south=${b.getSouth()}&west=${b.getWest()}&north=${b.getNorth()}&east=${b.getEast()}`, { signal: inTime() })
-            .then(answeredInView)
-            .then(({ found, atMost }) => {
-                if (run !== reading) return;
-                loaded(layer, true);
-                crowded(layer, atMost);
-                layer.clearLayers();
-                // Biggest first, so a small reserve inside a big one is drawn over it and can be pointed at.
-                for (const r of found) {
-                    L.geoJSON(r.outline, {
-                        pane: "reserves",
-                        style: { color: reserveEdge, weight: 1.5, fillColor: reserveFill, fillOpacity: 0.18 }
-                    }).bindTooltip(`${r.name ? escapeHtml(r.name) : "Nature reserve, unnamed"} · ${hectares(r.hectares)}`, { sticky: true })
-                        .addTo(layer);
-                }
-            })
-            .catch(() => { if (run === reading) loaded(layer, false); });
-    };
-    return layer;
-}
+// They come biggest first, so a small reserve inside a big one is drawn over it and can be pointed at.
+const natureReserves = () => overlayInView("nature-reserves", reservesFromZoom, (r, layer) =>
+    L.geoJSON(r.outline, {
+        pane: "reserves",
+        style: { color: reserveEdge, weight: 1.5, fillColor: reserveFill, fillOpacity: 0.18 }
+    }).bindTooltip(`${r.name ? escapeHtml(r.name) : "Nature reserve, unnamed"} · ${hectares(r.hectares)}`, { sticky: true })
+        .addTo(layer));
 
 // All car parks (T208, #212): an overlay, off at first and remembered, of every open-air car park OSM maps in view
-// from zoom 14, Trailhead or not, read as the map stops moving: a small grey P, under the Car parks layer's own
+// from zoom 14 (the app's CarParkZooms), Trailhead or not, read as the map stops moving: a small grey P, under the Car parks layer's own
 // markers. Pointing at one names it; a click sets the start there, as a click on the map does.
 const allCarParksName = "All car parks";
-const allCarParksFromZoom = 14;
 
-function allCarParks() {
-    const layer = L.layerGroup();
+function allCarParks(fromZoom) {
     const icon = L.divIcon({ className: "any-car-park-marker", iconSize: [14, 14], html: "<span>P</span>" });
-    let reading = 0;
-    layer.refresh = () => {
-        const run = ++reading;
-        if (!map.hasLayer(layer) || map.getZoom() < allCarParksFromZoom) { layer.clearLayers(); crowded(layer, false); return; }
-        const b = map.getBounds();
-        fetch(`all-car-parks?south=${b.getSouth()}&west=${b.getWest()}&north=${b.getNorth()}&east=${b.getEast()}`, { signal: inTime() })
-            .then(answeredInView)
-            .then(({ found, atMost }) => {
-                if (run !== reading) return;
-                loaded(layer, true);
-                crowded(layer, atMost);
-                layer.clearLayers();
-                for (const c of found) {
-                    // Clicked, it's the start (or the finish), named after the car park (T209).
-                    const name = c.name ?? "Car park";
-                    L.marker([c.lat, c.lon], { icon, keyboard: false, zIndexOffset: -300 })
-                        .bindTooltip(escapeHtml(name), { direction: "top", offset: [0, -7] })
-                        .on("click", () => owner.invokeMethodAsync("PlaceClicked", c.lat, c.lon, name))
-                        .addTo(layer);
-                }
-            })
-            .catch(() => { if (run === reading) loaded(layer, false); });
-    };
-    return layer;
+    return overlayInView("all-car-parks", fromZoom, (c, layer) => {
+        // Clicked, it's the start (or the finish), named after the car park (T209).
+        const name = c.name ?? "Car park";
+        L.marker([c.lat, c.lon], { icon, keyboard: false, zIndexOffset: -300 })
+            .bindTooltip(escapeHtml(name), { direction: "top", offset: [0, -7] })
+            .on("click", () => owner.invokeMethodAsync("PlaceClicked", c.lat, c.lon, name))
+            .addTo(layer);
+    });
 }
 
 // Gaps in OSM (T185, #189): an overlay, off at first and remembered, of the short gaps the build found in
@@ -245,8 +212,6 @@ const gapsName = "Gaps in OSM";
 const gapsFromZoom = 14;
 
 function gapsInOsm() {
-    const layer = L.layerGroup();
-    let reading = 0;
     const said = gap => {
         const content = L.DomUtil.create("div", "gap-in-osm");
         L.DomUtil.create("p", "what", content).textContent = gap.kind === "joined"
@@ -265,28 +230,13 @@ function gapsInOsm() {
         link("Edit the map here", `https://www.openstreetmap.org/edit?editor=id&way=${gap.pathWay}#map=${place}`);
         return content;
     };
-    layer.refresh = () => {
-        const run = ++reading;
-        if (!map.hasLayer(layer) || map.getZoom() < gapsFromZoom) { layer.clearLayers(); crowded(layer, false); return; }
-        const b = map.getBounds();
-        fetch(`gaps-in-osm?south=${b.getSouth()}&west=${b.getWest()}&north=${b.getNorth()}&east=${b.getEast()}`, { signal: inTime() })
-            .then(answeredInView)
-            .then(({ found, atMost }) => {
-                if (run !== reading) return;
-                loaded(layer, true);
-                crowded(layer, atMost);
-                layer.clearLayers();
-                for (const gap of found) {
-                    const joined = gap.kind === "joined";
-                    L.polyline([gap.from, gap.to], { color: joined ? gapDotRing : possibleGapColour, weight: 3, dashArray: "4 4", interactive: false }).addTo(layer);
-                    L.circleMarker(gap.from, {
-                        radius: 7, color: gapDotRing, weight: 2.5, fillColor: joined ? gapDot : possibleGapColour, fillOpacity: 1, bubblingMouseEvents: false
-                    }).bindPopup(() => said(gap), { className: "nudge-popup", closeButton: false, offset: [0, -4] }).addTo(layer);
-                }
-            })
-            .catch(() => { if (run === reading) loaded(layer, false); });
-    };
-    return layer;
+    return overlayInView("gaps-in-osm", gapsFromZoom, (gap, layer) => {
+        const joined = gap.kind === "joined";
+        L.polyline([gap.from, gap.to], { color: joined ? gapDotRing : possibleGapColour, weight: 3, dashArray: "4 4", interactive: false }).addTo(layer);
+        L.circleMarker(gap.from, {
+            radius: 7, color: gapDotRing, weight: 2.5, fillColor: joined ? gapDot : possibleGapColour, fillOpacity: 1, bubblingMouseEvents: false
+        }).bindPopup(() => said(gap), { className: "nudge-popup", closeButton: false, offset: [0, -4] }).addTo(layer);
+    });
 }
 
 // Areas read for the view (T170: Open access land): off until turned on, and remembered; read as the map
@@ -502,7 +452,6 @@ let hotspotsLayer;
 
 function hotspots() {
     const layer = L.layerGroup();
-    const escape = text => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
     const got = {};
     let activity, reading = 0;
     const draw = found => {
@@ -510,7 +459,7 @@ function hotspots() {
         for (const h of found) {
             const icon = L.divIcon({ className: "hotspot-marker", html: `<span>${h.km}</span>`, iconSize: null });
             L.marker([h.lat, h.lon], { icon, keyboard: false, zIndexOffset: -200 })
-                .bindTooltip(`${h.near ? `Near ${escape(h.near)} · ` : ""}${h.km} km of ${hotspotsOf[activity] ?? "off-road ground"}`, { direction: "top", offset: [0, -12] })
+                .bindTooltip(`${h.near ? `Near ${escapeHtml(h.near)} · ` : ""}${h.km} km of ${hotspotsOf[activity] ?? "off-road ground"}`, { direction: "top", offset: [0, -12] })
                 .on("click", () => owner.invokeMethodAsync("MapClicked", h.lat, h.lon))
                 .addTo(layer);
         }
@@ -631,7 +580,7 @@ function turnOn(layer) {
 const keyCollapsedKey = "cutthrough.key.collapsed";
 let keyedOverlays = {};
 // The zoom each overlay is drawn from, if not every zoom (T180): on but further out, the key says to zoom in.
-// Car parks: StartsAround.CarParkZoom in the app.
+// Car parks and All car parks: the app's, told to create (CarParkZooms, T210).
 let keyedFrom = {};
 let keyReport;
 function reportKey() {
@@ -707,7 +656,7 @@ function reportView() {
 }
 
 /** Creates the map in `element`, centred on `centre` (or London), and reports clicks to `dotNet`. */
-export function create(element, tiles, centre, dotNet) {
+export function create(element, tiles, centre, dotNet, carParkZooms) {
     dispose();
     // Every map the app offers, the one chosen last (or the first) on screen, and a switcher when
     // there's a choice. Each credits its maker while it's shown. The map opens on the chosen one's grid.
@@ -750,7 +699,7 @@ export function create(element, tiles, centre, dotNet) {
     carParks = L.layerGroup();
     if (rememberedOverlay(carParksName, true)) carParks.addTo(map);
     // Every open-air car park (T208), off until turned on, remembered.
-    const anyCarParks = allCarParks();
+    const anyCarParks = allCarParks(carParkZooms.allCarParks);
     if (rememberedOverlay(allCarParksName)) anyCarParks.addTo(map);
     // The overlays from tiles elsewhere (T166: Signed trails), off until turned on, remembered.
     const tiledOverlays = {};
@@ -819,7 +768,7 @@ export function create(element, tiles, centre, dotNet) {
     map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     owner = dotNet;
     keyedOverlays = overlays;
-    keyedFrom = { [reservesName]: reservesFromZoom, [amenitiesName]: amenitiesFromZoom, [gapsName]: gapsFromZoom, [carParksName]: 11, [allCarParksName]: allCarParksFromZoom };
+    keyedFrom = { [reservesName]: reservesFromZoom, [amenitiesName]: amenitiesFromZoom, [gapsName]: gapsFromZoom, [carParksName]: carParkZooms.carParks, [allCarParksName]: carParkZooms.allCarParks };
     for (const overlay of tiles.vectors ?? []) keyedFrom[overlay.name] = overlay.fromZoom;
     // An area overlay's zoom depends on where the view is (T170: Wales's from 12): asked each time.
     for (const [name, layer] of Object.entries(areaOverlays)) keyedFrom[name] = layer.fromZoomHere;
@@ -1202,10 +1151,9 @@ function drawNotes() {
     notesLayer = undefined;
     reportKey();
     if (!map || notes.length === 0 || !routeShown) return;
-    const escape = text => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
     const zoom = map.getZoom();
     notesLayer = L.layerGroup(notes.filter(n => zoom >= n.fromZoom).map(n => L.marker(point(n.at), {
-        icon: L.divIcon({ className: `note-marker ${n.kind}`, html: `<span>${escape(n.words)}</span>`, iconSize: null }),
+        icon: L.divIcon({ className: `note-marker ${n.kind}`, html: `<span>${escapeHtml(n.words)}</span>`, iconSize: null }),
         keyboard: false, interactive: false, zIndexOffset: 400
     }))).addTo(map);
     reportKey();

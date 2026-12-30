@@ -30,7 +30,7 @@ public static class LoopTcx
 
         // Along the line, in metres, each point at least a second after the one before.
         var along = new double[loop.Line.Count];
-        for (var i = 1; i < along.Length; i++) along[i] = along[i - 1] + Metres(loop.Line[i - 1], loop.Line[i]);
+        for (var i = 1; i < along.Length; i++) along[i] = along[i - 1] + loop.Line[i - 1].MetresTo(loop.Line[i]);
         var seconds = new double[along.Length];
         for (var i = 0; i < along.Length; i++) seconds[i] = Math.Max(along[i] / MetresPerSecond, i == 0 ? 0 : seconds[i - 1] + 1);
 
@@ -96,13 +96,4 @@ public static class LoopTcx
         TurnKind.MapGap => "Danger",
         _ => "Generic",
     };
-
-    // Near enough for timing: a flat Earth at the latitude between them.
-    private static double Metres(LatLon a, LatLon b)
-    {
-        const double MetresPerDegree = 111_320;
-        var north = (a.Latitude - b.Latitude) * MetresPerDegree;
-        var east = (a.Longitude - b.Longitude) * MetresPerDegree * Math.Cos((a.Latitude + b.Latitude) / 2 * Math.PI / 180);
-        return Math.Sqrt(north * north + east * east);
-    }
 }

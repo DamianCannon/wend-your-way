@@ -227,8 +227,11 @@ public class ReviewingOutings
     }
 
     [Test]
-    public void With_no_Outings_it_says_how_to_import_them() =>
-        Assert.That(OpenOutings().Find(".panel").TextContent, Does.Contain("wend outings import-gpx"));
+    public void With_no_Outings_it_says_how_to_import_them()
+    {
+        var screen = OpenOutings();
+        screen.WaitForAssertion(() => Assert.That(screen.Find(".panel").TextContent, Does.Contain("wend outings import-gpx")));
+    }
 
     [Test]
     public void Choosing_an_Outing_draws_its_track_over_the_ground_it_covered()   // AC2
