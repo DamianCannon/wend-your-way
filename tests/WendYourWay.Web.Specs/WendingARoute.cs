@@ -27,10 +27,10 @@ public class WendingARoute : PlannerPageSpecs
         Assert.That(Imported().FindAll(".pager .wend-it"), Has.Count.EqualTo(1));
 
     //  After Explain? on the bar (T198, #202; user: "maybe move the wend it button back next to explain"); the card keeps
-    //  its width as the downloads are under the bar.
+    //  its width as the downloads are under the bar. Down with Explain?, after TCX (T213, #217).
     [Test]
     public void It_sits_after_Explain() =>
-        Assert.That(Imported().FindAll(".pager .bar .explain + .wend-it"), Has.Count.EqualTo(1));
+        Assert.That(Imported().FindAll(".pager .nudged .export-tcx + .explain + .wend-it"), Has.Count.EqualTo(1));
 
     //  Loops offered for a Request are already the planner's best: no Wend It! on them.
     [Test]

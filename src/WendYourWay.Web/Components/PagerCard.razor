@@ -142,25 +142,13 @@
             <button type="button" class="save" aria-label="Save this route" title="Save this route, to find it under Saved Routes" aria-expanded="@(_naming ? "true" : "false")" @onclick="StartNaming">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z" /></svg>
             </button>
-            @* Why it goes the way it does, said on the map (T157, #161; user: "Maybe the switch should just say 'Explain?'"); after the bookmark, orange like the rest (T164). *@
-            <button type="button" class="explain" aria-pressed="@(View.Explaining ? "true" : "false")"
-                    title="@(View.Explaining ? "Take the notes off the map" : "Say on the map why the route goes the way it does: its crossings, gates and stiles, roads, and longest green stretch")"
-                    @onclick="OnExplain">Explain?</button>
-            @* Variations of a route with fewer roads, its shape kept (T194, #198; user: "a 'Wend It!' button that comes up with
-               variations on the route"): on a route shown alone; after Explain? (T198, #202; user: "maybe move the wend it button back next to explain").
-            *@
-            @if (View.CanWendIt)
-            {
-                <button type="button" class="wend-it" aria-busy="@(View.Wending ? "true" : "false")" disabled="@View.Wending"
-                        title="Variations of this route with fewer roads: its start and turning points kept, about as long"
-                        @onclick="OnWendIt">@(View.Wending ? "Wending…" : "Wend It!")</button>
-            }
             @* The other way round (T211, #215; user: "I'd like to be able to reverse a route direction from the default when I
-               want to run the other way round"): the same route run the opposite way; pressed again, back as it was. *@
+               want to run the other way round"): the same route run the opposite way; pressed again, back as it was. Next to
+               the save (T213, #217), its tooltip shortened (user: "Reverse the route direction"). *@
             @if (View.CanTurnRound)
             {
-                <button type="button" class="turn-round" aria-label="Run it the other way round"
-                        title="Run it the other way round: the same route, the opposite way; a route to a finish from the finish back to the start"
+                <button type="button" class="turn-round" aria-label="Reverse the route direction"
+                        title="Reverse the route direction"
                         @onclick="OnOtherWayRound">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13l-3.5-3.5M20 15H7l3.5 3.5" /></svg>
                 </button>
@@ -224,6 +212,20 @@
                     <span>TCX</span>
                 }
             </button>
+            @* Why it goes the way it does, said on the map (T157, #161; user: "Maybe the switch should just say 'Explain?'"),
+               orange like the rest (T164); down a line next to TCX (T213, #217). *@
+            <button type="button" class="explain" aria-pressed="@(View.Explaining ? "true" : "false")"
+                    title="@(View.Explaining ? "Take the notes off the map" : "Say on the map why the route goes the way it does: its crossings, gates and stiles, roads, and longest green stretch")"
+                    @onclick="OnExplain">Explain?</button>
+            @* Variations of a route with fewer roads, its shape kept (T194, #198; user: "a 'Wend It!' button that comes up with
+               variations on the route"): on a route shown alone; after Explain? (T198, #202; user: "maybe move the wend it
+               button back next to explain"), so down with it (T213). *@
+            @if (View.CanWendIt)
+            {
+                <button type="button" class="wend-it" aria-busy="@(View.Wending ? "true" : "false")" disabled="@View.Wending"
+                        title="Variations of this route with fewer roads: its start and turning points kept, about as long"
+                        @onclick="OnWendIt">@(View.Wending ? "Wending…" : "Wend It!")</button>
+            }
         </div>
     }
     else if (Problem is { } problem)

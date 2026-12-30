@@ -53,18 +53,19 @@ public class PagingThroughLoops : PlannerPageSpecs
     }
 
     //  T164 (#168; user: "move the Explain? button after the save icon"): after the bookmark; QR, GPX and TCX under the bar (T198).
-    //  The other way round after it (T211).
+    //  The other way round after it (T211). Then (T213, #217; user: "move the Explain? button down a line so its sits next
+    //  to the tcx button and then the reverse icon sits next to the save"): the reverse after the bookmark.
     [Test]
-    public void Explain_comes_after_the_bookmark() =>
+    public void The_reverse_comes_after_the_bookmark() =>
         Assert.That(OfferThree().FindAll(".pager .bar button").Select(b => b.ClassName!.Split(" ")[0]).SkipWhile(c => c != "route"),
-            Is.EqualTo(new[] { "route", "save", "explain", "turn-round", "expand" }));
+            Is.EqualTo(new[] { "route", "save", "turn-round", "expand" }));
 
     //  T198 (#202; user: "push the download buttons (all three) to the second line so that they are grouped separately"):
-    //  under the bar, after Undo and Redo.
+    //  under the bar, after Undo and Redo; Explain? after TCX (T213).
     [Test]
     public void The_downloads_are_on_the_second_line() =>
         Assert.That(OfferThree().FindAll(".pager .nudged button").Select(b => b.ClassName!.Split(" ")[0]),
-            Is.EqualTo(new[] { "undo", "redo", "phone", "export", "export" }));
+            Is.EqualTo(new[] { "undo", "redo", "phone", "export", "export", "explain" }));
 
     [Test]
     public void Show_route_puts_it_back()

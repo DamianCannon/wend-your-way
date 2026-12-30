@@ -38,7 +38,12 @@ public class GoingTheOtherWayRound : PlannerPageSpecs
 
     [Test]
     public void A_Loop_offered_can_be_run_the_other_way_round() =>
-        Assert.That(OfferThree().FindAll(".pager .bar .explain ~ .turn-round"), Has.Count.EqualTo(1));
+        Assert.That(OfferThree().FindAll(".pager .bar .save + .turn-round"), Has.Count.EqualTo(1));
+
+    //  T213 (#217; user: "shorten its tooltip to 'Reverse the route direction'").
+    [Test]
+    public void It_says_what_it_does_in_short() =>
+        Assert.That(OfferThree().Find(".pager .turn-round").GetAttribute("title"), Is.EqualTo("Reverse the route direction"));
 
     [Test]
     public void Pressed_the_Loop_shown_runs_the_other_way_in_its_place()
