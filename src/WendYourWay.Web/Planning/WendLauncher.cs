@@ -26,19 +26,28 @@ public sealed class WendLauncher(string contentRoot, string connectionString, Ti
 
         var log = Path.Combine(root, "data", "logs", $"{job}-{time.GetLocalNow():yyyy-MM-dd-HHmm}.log");
         Directory.CreateDirectory(Path.GetDirectoryName(log)!);
-        var start = new ProcessStartInfo("dotnet")
-        {
-            WorkingDirectory = root,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var argument in new[] { wend }.Concat(arguments).Concat(["--log", log, "--database", connectionString]))
-            start.ArgumentList.Add(argument);
-        using var process = Process.Start(start);
+        using var process = StartOnItsOwn("dotnet", [wend, .. arguments, "--log", log, "--database", connectionString], root);
         if (process is null) return $"{command} couldn't be started.";
         if (process.WaitForExit(TimeSpan.FromSeconds(3)) && process.ExitCode != 0)
             return $"{command} stopped at once: see {log}.";
         return null;
+    }
+
+    /// <summary>
+    /// Starts a program as a process of its own, its window hidden, holding none of the app's handles (T214, #218):
+    /// started as Process.Start does with no shell, it took every handle the app could pass on, among them the
+    /// launcher's pipe to the app's output, so closing the app waited on the job.
+    /// </summary>
+    public static Process? StartOnItsOwn(string file, IEnumerable<string> arguments, string workingDirectory)
+    {
+        var start = new ProcessStartInfo(file)
+        {
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+        };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        return Process.Start(start);
     }
 
     /// <summary>The folder holding WendYourWay.sln, from the app's own, upwards; none if there isn't one.</summary>

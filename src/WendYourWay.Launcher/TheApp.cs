@@ -139,23 +139,17 @@ internal sealed class TheApp(string root, IReadOnlyList<string> appArguments, Ac
         {
             if (!SendCtrlC(process.Id)) log($"Couldn't reach the app's console to ask it to stop (try {tries + 1}).");
             if (_ready) break;
-            try
-            {
-                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(1));
-            }
-            catch (TimeoutException)
-            {
-                // Asked again.
-            }
+            // Else asked again.
+            await Stopping.ExitedWithinAsync(process, TimeSpan.FromSeconds(1));
         }
         try
         {
-            await process.WaitForExitAsync().WaitAsync(StopWithin);
-        }
-        catch (TimeoutException)
-        {
-            log("The app didn't stop when asked: stopped outright.");
-            process.Kill();
+            // The app's process, not its output: a job it started may hold that open long after (T214, #218).
+            if (!await Stopping.ExitedWithinAsync(process, StopWithin))
+            {
+                log("The app didn't stop when asked: stopped outright.");
+                process.Kill();
+            }
         }
         finally
         {
