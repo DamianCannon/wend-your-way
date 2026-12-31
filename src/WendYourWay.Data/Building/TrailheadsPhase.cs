@@ -94,23 +94,7 @@ public static class TrailheadsPhase
             await writer.CompleteAsync(cancellationToken);
         }
 
-        // What each is called, and the roads a car reaches it by, once here rather than on every
-        // Find a start (user, 2026-10-29). After the driving phase, whose roads these are.
-        await using (var command = new NpgsqlCommand($"""
-            update {schema}.trailheads t
-               set label = coalesce(t.name, (
-                       select a.tags->>'name'
-                         from osm.areas a
-                        where a.tags ? 'name'
-                          and {GreenAreaRules.Named}
-                          and ST_DWithin(a.geom, ST_Transform(t.geom, 4326), 0.01)
-                          and ST_DWithin(ST_Transform(a.geom, 27700), t.geom, 500)
-                        order by ST_Distance(ST_Transform(a.geom, 27700), t.geom)
-                        limit 1), 'Car park')
-            """, connection, transaction) { CommandTimeout = 0 })
-        {
-            await command.ExecuteNonQueryAsync(cancellationToken);
-        }
+        await LabelAsync(connection, transaction, schema, cancellationToken);
 
         // What the map says of each (T066): its own fee, spaces and hours, and toilets, a café and
         // a pub near; never a guess. The fee and capacity are read by the Core's own rules.
@@ -154,6 +138,29 @@ public static class TrailheadsPhase
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
         return new TrailheadBuild(candidates.Count, kept.Count);
+    }
+
+    /// <summary>
+    /// What each Trailhead in <paramref name="schema"/> is called, once here rather than on every Find a start (user,
+    /// 2026-10-29): its own name, else the nearest green area's within 500 m (<see cref="GreenAreaRules.Named"/>),
+    /// else "Car park". On its own so it can be tried without a network (T215, #219).
+    /// </summary>
+    public static async Task LabelAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string schema, CancellationToken cancellationToken)
+    {
+        if (schema is not ("network" or "network_next")) throw new ArgumentOutOfRangeException(nameof(schema), schema, "Only network or network_next.");
+        await using var command = new NpgsqlCommand($"""
+            update {schema}.trailheads t
+               set label = coalesce(t.name, (
+                       select a.tags->>'name'
+                         from osm.areas a
+                        where a.tags ? 'name'
+                          and {GreenAreaRules.Named}
+                          and ST_DWithin(a.geom, ST_Transform(t.geom, 4326), 0.01)
+                          and ST_DWithin(ST_Transform(a.geom, 27700), t.geom, 500)
+                        order by ST_Distance(ST_Transform(a.geom, 27700), t.geom)
+                        limit 1), 'Car park')
+            """, connection, transaction) { CommandTimeout = 0 };
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     // Within CarParkDetails.NearbyM of a Trailhead t: by the osm index in degrees first (a little
