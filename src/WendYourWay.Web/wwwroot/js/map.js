@@ -148,7 +148,8 @@ function offRoadNetworks() {
 }
 
 // Cafés and toilets (T067): an overlay, off at first and remembered, of those in view from zoom
-// 13, read as the map stops moving; a cup for a café, "WC" for toilets, named on pointing.
+// 13, read as the map stops moving; a cup for a café, "WC" for toilets, named on pointing if named (T218); a
+// café clicked says more (T219).
 const amenitiesName = "Cafés and toilets";
 const carParksName = "Car parks";
 const amenitiesFromZoom = 13;

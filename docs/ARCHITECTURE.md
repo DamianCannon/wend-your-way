@@ -16,7 +16,7 @@ How Wend Your Way is built. The vocabulary is in [CONTEXT.md](../CONTEXT.md), an
 |---|---|
 | Language / runtime | C# on **.NET 10** (LTS; .NET 8 support ends Nov 2026) |
 | UI | **Blazor Server**, bound to localhost, with a small **Leaflet** JavaScript module for the map |
-| Basemap | **Thunderforest Outdoors** raster tiles (free hobby key) by default; also OpenCycleMap, Ordnance Survey's Outdoor and Explorer (on British National Grid, [ADR 0008](adr/0008-os-explorer-switches-the-live-map-to-britains-grid.md)), CyclOSM, OpenTopoMap and Esri's aerial photos; overlays of the app's own (Off-road networks, Hotspots, Gaps in OSM) and others' (Waymarked Trails, open access land from Natural England and Natural Resources Wales, OS paths as vector tiles drawn by MapLibre) |
+| Basemap | **Thunderforest Outdoors** raster tiles (free hobby key) by default; also OpenCycleMap, Ordnance Survey's Outdoor and Explorer (on British National Grid, [ADR 0008](adr/0008-os-explorer-switches-the-live-map-to-britains-grid.md)), CyclOSM, OpenTopoMap and Esri's aerial photos; overlays of the app's own (Off-road networks, Hotspots, Gaps in OSM, Nature reserves, Cafés and toilets, Car parks, All car parks) and others' (Waymarked Trails, open access land from Natural England and Natural Resources Wales, OS paths as vector tiles drawn by MapLibre) |
 | Database | **PostgreSQL 17 + PostGIS**, accessed with Npgsql (+ NetTopologySuite for geometry), migrations as plain SQL in `db/migrations`, embedded in `WendYourWay.Data` and applied in name order by DbUp |
 | Routing | **Our own A\* router, in-process**, over a Network slice held in memory ([ADR 0006](adr/0006-route-in-process-over-network-slices.md)) |
 | OSM import | **osm2pgsql** (flex output, Lua style) from the Geofabrik Great Britain extract |
@@ -50,7 +50,7 @@ flowchart LR
 |---|---|
 | `WendYourWay.Core` | The model and everything that judges or builds a Loop: Segment, Loop, Request, Activity, Breakdown, `ScoringWeights`, the **edge cost function**, the **A\* router**, Retrace by same ground, Flow, Exposure, Crossings, distinctness, the Main Road rule, Leans and Heading, and **generation** (anchors, candidates, top-five selection, re-ranking, Nudge repair). Defines the ports `INetworkSlices` and `IUserKnowledge`. **No I/O, no clock, no database.** |
 | `WendYourWay.Data` | Implements the ports against PostgreSQL; owns `db/migrations`, the repeatable `db/functions` and the plpgsql Network Build; plans Loops for the screen, finds the car parks in view and compares their Loops, and writes GPX (`Planning/`); searches places (`Places/`); the ingest pipelines (OSM via osm2pgsql, OS Terrain 50, OS Open Names, rowmaps, Strava export and loose GPX, TCX and FIT). |
-| `WendYourWay.Web` | Blazor Server pages: Request, car parks around here, place search, the Loop card with its Breakdown and Explain?, GPX and TCX export, QR to the phone, GPX import, Nudges, Wend It!, Saved Routes, Blocked Marks, Outings (filtered by the user's stars, by name, and to usual runs; renamed, deleted), the Rules panel, the Admin panel (map in use and going back, imports, backups and restores, API keys, disk), Help (the first-Loop tour, the practice map), the map key, and How it works. The planner page is a view: its state and what the user does to it are `Planning/PlannerSession`, which draws through `IPlannerMap` (that `MapView` implements) and is built of `PlannerHistory`, `RouteNames`, `SavedNames`, `NudgeNotes` and `StartsAround`, each specced without a page (T124). |
+| `WendYourWay.Web` | Blazor Server pages: Request, car parks around here, place search, the Loop card with its Breakdown, Explain? and the other way round, GPX and TCX export, QR to the phone, GPX import, Nudges, Wend It!, Saved Routes, Blocked Marks, Outings (filtered by the user's stars, by name, and to usual runs; renamed, deleted), the Rules panel, the Admin panel (map in use and going back, imports, backups and restores, API keys, disk), Help (the first-Loop tour, the practice map), the map key, and How it works. The planner page is a view: its state and what the user does to it are `Planning/PlannerSession`, which draws through `IPlannerMap` (that `MapView` implements) and is built of `PlannerHistory`, `RouteNames`, `SavedNames`, `NudgeNotes` and `StartsAround`, each specced without a page (T124). |
 | `WendYourWay.Cli` | `wend`: Network build (from a file or `--region`), `regions`, rebuild, `offroad` and `back`; `update` (Geofabrik's map and OS's data, as a job); `byways get`; `practice`; Outings import (Strava, GPX, Downloads), score and calibrate; `routes move`; `places import`; `backup` and `restore`. |
 | `WendYourWay.Launcher` and `WendYourWay.Launching` | The Windows launcher: rebuilds the app and `wend` when their code changed, then opens the planner in a WebView2 window of its own; `--install` makes its shortcuts. `Launching` holds what it decides, as a plain library specced in Core.Specs. |
 
@@ -175,7 +175,17 @@ of the Loop is kept, and the whole Loop is re-scored.
   is ever built over or emptied by it.
 - **Long jobs** (a map update, `network back`, an import, a restore) run as `wend` in a process of
   their own, one at a time, their words in `data/logs/`; the planner shows the one under way and how
-  it ended, and keeps the laptop awake meanwhile.
+  it ended, and keeps the laptop awake meanwhile. A job is started on its own (`WendLauncher.StartOnItsOwn`,
+  T214), holding none of the app's handles, so the app can close while it runs.
+
+### Since version 1.0 (T207–T219)
+
+- **Map layers from the map data** (`Data/Planning/NatureReserves`, `AllCarParks`, `Amenities`) are read
+  for the view as the map stops moving, like the Trailheads'. Nature reserves are drawn in a pane over
+  open access land's, so a reserve's name wins where they overlap; both take pointing and pass clicks
+  on to the map. A café's website is kept only if it's a web address (`Core/Places/Websites`, T219).
+- **The other way round** (`Core/Loops/OtherWayRound`, T211) reverses a route's Segments and stops; a
+  route to a Finish swaps its start and Finish. It's a step of the history, so Undo and Redo work.
 
 ## Data flow: building the Network
 

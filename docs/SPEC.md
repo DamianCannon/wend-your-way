@@ -358,7 +358,11 @@ be" (user). Sharing a GPX (once R11.5) was dropped.
   · Café"). Closing times are tagged on few car parks, and none is guessed.
 - **R11.7 Cafés and toilets.** An overlay in the map's layer switcher, off at
   first and remembered, shows from zoom 13 every café and public toilet mapped
-  as a point in view (at most 500): a cup or "WC", named on pointing.
+  as a point in view (at most 500): a cup or "WC", named on pointing if the map
+  names it (T218). Clicked, toilets are the start; a café opens a popup with its
+  name, its opening hours and website if the map has them (a website only if it's
+  a web address), a Google Maps link searching for it there, and **Start here**
+  (T219).
 - **R11.5 The place on the Loop card.** Opened, the Loop card says which car
   park its Loops start from ("From Sheen Gate").
 
@@ -462,6 +466,19 @@ foci, instead of a circle through the start), and how Heading applies.
   counts as Off-road; ways for customers only are used, costed a little more and drawn striped; short
   gaps in the map are joined under 5 m and offered from 5 m to 15 m; a path beside a big road, or an
   unpaved one beside a road of 50 mph or more, is on that road's ground.
+
+## 14. Since version 1.0 [Built, PLAN T207–T219]
+
+- **R14.1 [Built, T207, T217]** **Nature reserves** in the map switcher, from zoom 11, washes green the
+  reserves OpenStreetMap maps in view; pointing at one names it and says its size. It's drawn over
+  Open access land, which says on pointing its kind and size ("Open country · 48.9 ha"), as neither
+  Natural England nor Natural Resources Wales names its areas. A click on either is the start.
+- **R14.2 [Built, T208, T218]** **All car parks** shows every open-air car park the map has in view,
+  as a small grey P beneath the Trailheads', named on pointing if it has a name.
+- **R14.3 [Built, T211]** The ⇄ beside the bookmark on the Loop card turns the route shown round: a
+  Loop runs the other way from its start; a route to a Finish runs from the Finish back, its start
+  and Finish swapped. Undo puts it back; saved, it's saved the way it's shown.
+- **R14.4 [Built, T212]** A route drawn along a GPX stripes its ways for customers only, as a Loop's are.
 
 ## TODO
 
