@@ -19,12 +19,18 @@
     <EmbeddedResource Include="wend-your-way.ico" />
   </ItemGroup>
 
-  <PropertyGroup>
-  </PropertyGroup>
-
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
     <ProjectReference Include="..\WendYourWay.Launching\WendYourWay.Launching.csproj" />
   </ItemGroup>
+
+  <!-- WebView2's package references its WPF control too, built against another WindowsBase than .NET 10's, and the
+       build warned of the clash (MSB3277; T216, #220). The launcher's window is Windows Forms: the WPF part left out.
+       The package's own targets add it, after this file, so it's taken out just before references are resolved. -->
+  <Target Name="LeaveOutWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
 
 </Project>
