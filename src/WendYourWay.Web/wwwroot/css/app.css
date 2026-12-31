@@ -258,6 +258,12 @@ button:disabled, button[aria-disabled="true"]:not(.preparing) { opacity: 0.5; cu
 .loop-grab { cursor: grab; }
 .nudge-popup .leaflet-popup-content { margin: 8px; }
 .avoid-this { padding: 5px 12px; font-size: 0.85rem; }
+/* A café clicked (T219): its name, hours and links over Start here. */
+.cafe-popup { display: flex; flex-direction: column; align-items: stretch; gap: 6px; max-width: 220px; font-size: 0.85rem; }
+.cafe-popup strong { color: var(--ink); overflow-wrap: anywhere; }
+.cafe-popup .hours { color: var(--ink-soft); overflow-wrap: anywhere; }
+.cafe-popup .links { display: flex; flex-wrap: wrap; gap: 12px; }
+.cafe-popup .links a { color: var(--forest); font-weight: 600; }
 .route-popup { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
 /* Never use this (T090): the danger's red, outlined as a secondary action is. */
 .route-popup .block-this {

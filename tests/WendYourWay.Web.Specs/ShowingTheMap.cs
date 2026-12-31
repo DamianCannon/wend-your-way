@@ -180,6 +180,14 @@ public class ShowingTheMap
         }));
     }
 
+    //  T217 (#221; user: "does the open access land have names that could be shown as that works well for nature
+    //  reserves"): neither source names its areas, so pointed at, one says its kind and size. Each of Wales's layers is
+    //  one kind; England's says its own, area by area.
+    [Test]
+    public void Open_access_land_says_what_kind_each_of_its_sources_holds() =>
+        Assert.That(TilesFor(null).Areas.Single().Sources.Select(s => s.Kind),
+            Is.EqualTo(new[] { null, "Open country", "Common land", "Dedicated land" }));
+
     [Test]
     public void Open_access_land_in_Wales_is_read_only_where_the_view_is_over_Wales() =>
         Assert.That(TilesFor(null).Areas.Single().Sources.Skip(1).Select(s => s.Within), Is.All.EqualTo(new[] { -5.35, 51.35, -2.65, 53.45 }));

@@ -53,6 +53,9 @@ public sealed record AreaSource(string Query, int FromZoom)
 
     /// <summary>The bounds it covers (west, south, east, north): not read for a view outside them. None: anywhere.</summary>
     public double[]? Within { get; init; }
+
+    /// <summary>What its areas are, said on pointing at one (T217): none where each area says its own.</summary>
+    public string? Kind { get; init; }
 }
 
 /// <summary>Lines drawn bold over whichever map is chosen, from one layer of vector tiles (T173).</summary>
@@ -81,8 +84,9 @@ public sealed record MapTiles(IReadOnlyList<TileLayer> Layers)
     /// <summary>The overlays offered from vector tiles, off until turned on (T173).</summary>
     public IReadOnlyList<VectorOverlay> Vectors { get; init; } = [];
 
-    // Natural Resources Wales's access land (T170): open country, common land, other dedicated land.
-    private static readonly string[] WalesAccessLayers = ["NRW_OPEN_COUNTRY_2014", "NRW_COMMON_LAND_2014", "NRW_OTHER_DEDICATED_LAND"];
+    // Natural Resources Wales's access land (T170): open country, common land, other dedicated land, each what its areas are (T217).
+    private static readonly (string Layer, string Kind)[] WalesAccessLayers =
+        [("NRW_OPEN_COUNTRY_2014", "Open country"), ("NRW_COMMON_LAND_2014", "Common land"), ("NRW_OTHER_DEDICATED_LAND", "Dedicated land")];
 
     // Waymarked Trails' maps: signed walking, cycling and mountain-bike routes.
     private static readonly string[] TrailKinds = ["hiking", "cycling", "mtb"];
@@ -158,7 +162,7 @@ public sealed record MapTiles(IReadOnlyList<TileLayer> Layers)
             [
                 new AreaSource("https://services.arcgis.com/JJzESW51TqeY9uat/arcgis/rest/services/CRoW_Act_2000_Access_Layer/FeatureServer/0/query", 11),
                 .. WalesAccessLayers
-                    .Select(layer => new AreaSource(dataMapWales, 12) { Layer = "inspire-nrw:" + layer, Within = wales })
+                    .Select(w => new AreaSource(dataMapWales, 12) { Layer = "inspire-nrw:" + w.Layer, Within = wales, Kind = w.Kind })
             ],
             "Open access land © Natural England (Open Government Licence). Contains Natural Resources Wales information © Natural Resources Wales " +
             "and Database Right. All rights Reserved. Contains Ordnance Survey Data. Ordnance Survey Licence number AC0000849444. " +

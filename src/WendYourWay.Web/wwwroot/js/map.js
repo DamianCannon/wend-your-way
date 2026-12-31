@@ -155,22 +155,64 @@ const amenitiesFromZoom = 13;
 const hotspotsName = "Hotspots";
 const cup = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M11 3v3"/></svg>';
 
+// A marker named on pointing, if OSM names it (T218): its symbol says what it is.
+const named = (marker, name, above) => name ? marker.bindTooltip(escapeHtml(name), { direction: "top", offset: [0, above] }) : marker;
+
 const cafesAndToilets = () => overlayInView("amenities", amenitiesFromZoom, (a, layer) => {
     const icon = L.divIcon({
         className: `amenity-marker ${a.kind}`, iconSize: [20, 20],
         html: a.kind === "cafe" ? `<span>${cup}</span>` : "<span>WC</span>"
     });
-    // Its name from OSM, which anyone may edit: escaped, as a tooltip is HTML (T209). Clicked, it's the
-    // start (or the finish), named after it.
+    // Its name from OSM, which anyone may edit: escaped, as a tooltip is HTML (T209); none when it has none, as
+    // the cup or the WC says what it is (T218, #222). Clicked, toilets are the start (or the finish), named after
+    // them; a café says more first (T219).
     const name = a.name ?? (a.kind === "cafe" ? "Café" : "Toilets");
-    L.marker([a.lat, a.lon], { icon, keyboard: false })
-        .bindTooltip(escapeHtml(name), { direction: "top", offset: [0, -10] })
-        .on("click", () => owner.invokeMethodAsync("PlaceClicked", a.lat, a.lon, name))
-        .addTo(layer);
+    const marker = named(L.marker([a.lat, a.lon], { icon, keyboard: false }), a.name, -10);
+    // Its name's tooltip put away while its popup, which says it too, is open.
+    if (a.kind === "cafe") marker.bindPopup(() => cafeSaid(a, name), { className: "nudge-popup", closeButton: false, offset: [0, -10] })
+        .on("popupopen", () => marker.closeTooltip());
+    else marker.on("click", () => owner.invokeMethodAsync("PlaceClicked", a.lat, a.lon, name));
+    marker.addTo(layer);
 });
 
+// A café clicked (T219, #223; user: "with cafes I suppose most of them don't have urls that we could link to?"): its
+// name, its opening hours and website if the map has them, Google Maps searching for it there, and Start here, which
+// is what a click on it did before (the finish, if the Finish box was last clicked into). Made of elements, not HTML,
+// as all of it is from OSM; the website is one the app has found a web address.
+const googleMapsAt = (name, lat, lon) =>
+    `https://www.google.com/maps/search/${encodeURIComponent(name)}/@${lat},${lon},18z`;
+
+function cafeSaid(a, name) {
+    const said = document.createElement("div");
+    said.className = "cafe-popup";
+    const title = document.createElement("strong");
+    title.textContent = name;
+    said.append(title);
+    if (a.hours) {
+        const hours = document.createElement("span");
+        hours.className = "hours";
+        hours.textContent = a.hours;
+        said.append(hours);
+    }
+    const links = document.createElement("span");
+    links.className = "links";
+    const link = (text, href) => {
+        const to = document.createElement("a");
+        Object.assign(to, { textContent: text, href, target: "_blank", rel: "noopener noreferrer" });
+        links.append(to);
+    };
+    if (a.website && /^https?:\/\//i.test(a.website)) link("Website", a.website);
+    link("Google Maps", googleMapsAt(name, a.lat, a.lon));
+    said.append(links);
+    const start = document.createElement("button");
+    Object.assign(start, { type: "button", className: "avoid-this", textContent: "Start here" });
+    start.addEventListener("click", () => { map.closePopup(); owner.invokeMethodAsync("PlaceClicked", a.lat, a.lon, name); });
+    said.append(start);
+    return said;
+}
+
 // Nature reserves (T207, #211): an overlay, off at first and remembered, of the reserves OSM maps in view from
-// zoom 11, read from the map data as the map stops moving: a green wash, edged, in a pane under the access land
+// zoom 11, read from the map data as the map stops moving: a green wash, edged, in a pane over the access land (T217)
 // and the Loop. Pointing at one names it and says its size; a click goes on to the map, to start there.
 const reservesName = "Nature reserves";
 const reservesFromZoom = 11;
@@ -194,10 +236,10 @@ const allCarParksName = "All car parks";
 function allCarParks(fromZoom) {
     const icon = L.divIcon({ className: "any-car-park-marker", iconSize: [14, 14], html: "<span>P</span>" });
     return overlayInView("all-car-parks", fromZoom, (c, layer) => {
-        // Clicked, it's the start (or the finish), named after the car park (T209).
+        // Clicked, it's the start (or the finish), named after the car park (T209); a tooltip only for a name, the P
+        // saying it's a car park (T218).
         const name = c.name ?? "Car park";
-        L.marker([c.lat, c.lon], { icon, keyboard: false, zIndexOffset: -300 })
-            .bindTooltip(escapeHtml(name), { direction: "top", offset: [0, -7] })
+        named(L.marker([c.lat, c.lon], { icon, keyboard: false, zIndexOffset: -300 }), c.name, -7)
             .on("click", () => owner.invokeMethodAsync("PlaceClicked", c.lat, c.lon, name))
             .addTo(layer);
     });
@@ -241,9 +283,19 @@ function gapsInOsm() {
 
 // Areas read for the view (T170: Open access land): off until turned on, and remembered; read as the map
 // stops moving from each of its sources whose bounds the view is over, from that source's zoom in. A wash
-// under the Loop, never in the way of a click.
+// under the Loop; pointed at, an area says its kind and size (T217, #221), as neither source names them, and a
+// click goes on to the map.
 const accessFill = colour("--access-land", "#e3b505");
 const accessEdge = colour("--access-land-edge", "#b08900");
+// England's areas (T217): which of open country, common land and dedicated land each is, flagged Yes or No.
+const accessKinds = [["OC", "Open country"], ["RCL", "common land"], ["S16", "dedicated land"]];
+const kindsOf = p => {
+    const kinds = accessKinds.filter(([flag]) => p[flag] === "Yes").map(([, kind]) => kind);
+    const said = kinds.length < 2 ? kinds.join("") : `${kinds.slice(0, -1).join(", ")} and ${kinds.at(-1)}`;
+    return said ? said[0].toUpperCase() + said.slice(1) : "Access land";
+};
+// An area's own words for pointing at it: its kind, and its size when its source says it.
+const saying = (feature, kind, ha) => ({ ...feature, properties: { says: Number.isFinite(ha) && ha > 0 ? `${kind} · ${hectares(ha)}` : kind } });
 
 // Whether a source covers any of the view (none of its own bounds: anywhere).
 const covers = (source, b) => !source.within
@@ -255,7 +307,7 @@ async function arcgisAreas(source, b, zoom, stale) {
     const query = new URLSearchParams({
         where: "1=1", geometry: `${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}`,
         geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects",
-        outFields: "OBJECTID", outSR: "4326", maxAllowableOffset: String(360 / (256 * 2 ** zoom)),
+        outFields: "OBJECTID,OC,RCL,S16,Shape__Area", outSR: "4326", maxAllowableOffset: String(360 / (256 * 2 ** zoom)),
         geometryPrecision: "6", orderByFields: "OBJECTID", f: "geojson"
     });
     const features = [];
@@ -269,7 +321,8 @@ async function arcgisAreas(source, b, zoom, stale) {
         if (!found.properties?.exceededTransferLimit) break;
         offset += found.features.length;
     }
-    return features;
+    // Its areas in square metres, on the British National Grid.
+    return features.map(f => saying(f, kindsOf(f.properties ?? {}), (f.properties?.Shape__Area ?? NaN) / 10000));
 }
 
 // A WFS layer's areas for the view, as GeoJSON in latitude and longitude: one answer, as a view from the
@@ -283,13 +336,15 @@ async function wfsAreas(source, b) {
     // GeoServer's refusals are XML, which isn't JSON (T186).
     const found = await fetch(`${source.query}?${query}`, { signal: inTime() }).then(answered);
     if (!found?.features) throw new Error("no areas in its answer");
-    return found.features;
+    return found.features.map(f => saying(f, source.kind ?? "Access land", Number(f.properties?.AREA_HA)));
 }
 
 function areaOverlay(overlay) {
     const layer = L.geoJSON(null, {
-        pane: "areas", interactive: false,
-        style: { color: accessEdge, weight: 1, opacity: 0.8, fillColor: accessFill, fillOpacity: 0.22 }
+        pane: "access",
+        style: { color: accessEdge, weight: 1, opacity: 0.8, fillColor: accessFill, fillOpacity: 0.22 },
+        // Its kind and size, escaped though from a government's own data.
+        onEachFeature: (feature, area) => area.bindTooltip(escapeHtml(feature.properties.says), { sticky: true })
     });
     // The zoom it's drawn from in this view: the deepest of the sources the view is over (T170: Wales's from
     // 12, England's from 11), so the key says to zoom in while any of them is waiting.
@@ -687,7 +742,7 @@ export function create(element, tiles, centre, dotNet, carParkZooms) {
     if (rememberedOverlay(amenitiesName)) amenities.addTo(map);
     const gaps = gapsInOsm();
     if (rememberedOverlay(gapsName)) gaps.addTo(map);
-    // The nature reserves (T207), in a pane of their own under the access land, taking pointing for their names.
+    // The nature reserves (T207), in a pane of their own over the access land (T217), taking pointing for their names.
     map.createPane("reserves").style.zIndex = 340;
     const reserves = natureReserves();
     if (rememberedOverlay(reservesName)) reserves.addTo(map);
@@ -715,8 +770,9 @@ export function create(element, tiles, centre, dotNet, carParkZooms) {
     // Pointing at a signed route names it (T176), while an overlay of them is on.
     const naming = (tiles.overlays ?? []).filter(o => o.namesRoutes).map(o => tiledOverlays[o.name]);
     if (naming.length) nameRoutesOnPointing(() => naming.some(group => map.hasLayer(group)));
-    // The areas read for the view (T170: Open access land), in a pane of their own over the map and
-    // under the Loop, taking no clicks.
+    // The areas read for the view (T170: Open access land), in a pane of their own over the map and under the
+    // Loop; taking pointing for their kind and size (T217), and so under the nature reserves, whose names say more.
+    map.createPane("access").style.zIndex = 335;
     const areasPane = map.createPane("areas");
     areasPane.style.zIndex = 350;
     areasPane.style.pointerEvents = "none";
@@ -727,7 +783,7 @@ export function create(element, tiles, centre, dotNet, carParkZooms) {
         if (rememberedOverlay(overlay.name)) layer.addTo(map);
         areaOverlays[overlay.name] = layer;
     }
-    // The lines from vector tiles (T173: OS paths), in the same pane.
+    // The lines from vector tiles (T173: OS paths), in the areas pane, over the access land, taking no clicks.
     const vectorOverlays = {};
     for (const overlay of tiles.vectors ?? []) {
         const layer = new VectorOverlayLayer(overlay);

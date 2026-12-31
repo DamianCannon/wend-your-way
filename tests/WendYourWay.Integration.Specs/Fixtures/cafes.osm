@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Cafés fixture (T219): invented cafés near Oakham (only the place is real), each about 70 m apart, with their
+  websites tagged the ways the map tags them (website, contact:website, url), one that isn't a web address, opening
+  hours on one; and a toilets. The example.* addresses are the ones kept for examples.
+-->
+<osm version="0.6" generator="hand">
+  <node id="1" lat="52.6700" lon="-0.7300">
+    <tag k="amenity" v="cafe"/>
+    <tag k="name" v="Spec Café"/>
+    <tag k="website" v="https://www.example.com/spec-cafe"/>
+    <tag k="opening_hours" v="Mo-Fr 08:00-17:00; Sa,Su 09:00-16:00"/>
+  </node>
+  <node id="2" lat="52.6700" lon="-0.7290">
+    <tag k="amenity" v="cafe"/>
+    <tag k="name" v="Contact Café"/>
+    <tag k="contact:website" v="www.example.org"/>
+  </node>
+  <node id="3" lat="52.6700" lon="-0.7280">
+    <tag k="amenity" v="cafe"/>
+    <tag k="name" v="Url Café"/>
+    <tag k="url" v="https://example.net/"/>
+  </node>
+  <node id="4" lat="52.6700" lon="-0.7270">
+    <tag k="amenity" v="cafe"/>
+    <tag k="name" v="Tricky Café"/>
+    <tag k="website" v="javascript:alert(1)"/>
+  </node>
+  <node id="5" lat="52.6700" lon="-0.7260">
+    <tag k="amenity" v="cafe"/>
+  </node>
+  <node id="6" lat="52.6700" lon="-0.7250">
+    <tag k="amenity" v="toilets"/>
+  </node>
+</osm>

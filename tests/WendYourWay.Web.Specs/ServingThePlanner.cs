@@ -4,6 +4,8 @@ using Microsoft.Extensions.Configuration;
 using WendYourWay.Data.Planning;
 using WendYourWay.Web.Planning;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using WendYourWay.Data;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace WendYourWay.Web.Specs;
@@ -65,6 +67,26 @@ public class ServingThePlanner
         using var response = await client.GetAsync(new Uri("/amenities?south=51.425&west=-0.32&north=51.465&east=-0.23", UriKind.Relative));
         Assert.That((response.StatusCode, response.Content.Headers.ContentType?.MediaType, await response.Content.ReadAsStringAsync()),
             Is.EqualTo((HttpStatusCode.OK, "application/json", "[]")));
+    }
+
+    //  T219 (#223): a café's website and opening hours, for its popup; none said where the map has none.
+    [Test]
+    public async Task Then_a_cafe_comes_with_its_website_and_opening_hours()
+    {
+        var cafes = new Cafes([
+            new Amenity(AmenityKind.Cafe, "Spec Café", new LatLon(51.44, -0.27), new Uri("https://www.example.com/cafe"), "Mo-Su 09:00-17:00"),
+            new Amenity(AmenityKind.Toilets, null, new LatLon(51.45, -0.28)),
+        ]);
+        using var app = _app.WithWebHostBuilder(host => host.ConfigureTestServices(services => services.AddSingleton<IAmenities>(cafes)));
+        using var client = app.CreateClient();
+        Assert.That(await client.GetStringAsync(new Uri("/amenities?south=51.425&west=-0.32&north=51.465&east=-0.23", UriKind.Relative)),
+            Is.EqualTo("""[{"kind":"cafe","name":"Spec Café","lat":51.44,"lon":-0.27,"website":"https://www.example.com/cafe","hours":"Mo-Su 09:00-17:00"},"""
+                + """{"kind":"toilets","name":null,"lat":51.45,"lon":-0.28,"website":null,"hours":null}]"""));
+    }
+
+    private sealed class Cafes(IReadOnlyList<Amenity> found) : IAmenities
+    {
+        public Task<IReadOnlyList<Amenity>> InViewAsync(MapBounds view, CancellationToken cancellationToken = default) => Task.FromResult(found);
     }
 
     [TestCase("south=51.465&west=-0.32&north=51.425&east=-0.23", Description = "south of north")]

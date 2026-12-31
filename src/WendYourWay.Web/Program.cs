@@ -150,7 +150,7 @@ app.MapGet("/amenities", async (double south, double west, double north, double 
     ViewNoBiggerThan(south, west, north, east, tallest: 0.5, widest: 1) is not { } view
         ? Results.BadRequest()
         : Results.Json((await amenities.InViewAsync(view, cancellationToken))
-            .Select(a => new { kind = a.Kind == AmenityKind.Cafe ? "cafe" : "toilets", a.Name, lat = a.At.Latitude, lon = a.At.Longitude })))
+            .Select(a => new { kind = a.Kind == AmenityKind.Cafe ? "cafe" : "toilets", a.Name, lat = a.At.Latitude, lon = a.At.Longitude, website = a.Website?.AbsoluteUri, hours = a.Hours })))
     .AddEndpointFilter(SaysTheMostInView(PostgisAmenities.MostInView));
 
 // The nature reserves in view (T207, #211), for the overlay that shows them from zoom 11: a view no bigger
